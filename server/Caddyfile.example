@@ -1,0 +1,4 @@
+# Replace with a domain whose DNS points at the VPS. Run Caddy on the VPS.
+painel.example.com {
+    reverse_proxy 127.0.0.1:8080
+}

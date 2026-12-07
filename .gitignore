@@ -1,0 +1,9 @@
+plugin/build/
+server/data/
+server/bedrock/
+server/backups/
+server/.env
+__pycache__/
+*.pyc
+.DS_Store
+.openai/

@@ -1,0 +1,13 @@
+{
+  "project": "BX-MINE",
+  "release": "0.1.0-experimental",
+  "target": {"title_id": "CUSA00265", "app_version": "03.43", "minecraft": "26.34"},
+  "verified_ps4_firmwares": [],
+  "goldhen_documented_release_firmwares": ["5.05", "6.71", "6.72", "9.00", "9.60", "10.00", "10.01", "10.50", "10.70", "10.71", "11.00"],
+  "additional_candidates_not_verified": ["12.00", "12.02", "12.50", "12.52", "13.00", "13.02", "13.04", "13.50", "13.52", "13.53", "14.00", "14.02", "14.04"],
+  "plugin_binary_available": false,
+  "psn_independence_validated": false,
+  "game_server_hosted": false,
+  "transport": "experimental IPv4 RakNet UDP relay",
+  "sources": ["https://github.com/GoldHEN/GoldHEN/releases", "https://github.com/GoldHEN/GoldHEN_Plugins_Repository", "https://github.com/jhead/phantom", "https://learn.microsoft.com/en-us/minecraft/creator/documents/bedrockserver/server-properties"]
+}

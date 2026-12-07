@@ -1,0 +1,21 @@
+services:
+  bx-mine:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:8080:8080/tcp"
+      - "19132:19132/udp"
+    env_file:
+      - server/.env
+    volumes:
+      - ./server/data:/app/server/data
+      - ./server/bedrock:/app/server/bedrock
+      - ./server/backups:/app/server/backups
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 40s
