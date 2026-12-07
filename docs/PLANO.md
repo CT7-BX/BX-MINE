@@ -12,12 +12,9 @@
 
 ## Caminho de teste
 
-1. Conferir no painel de uma host gratuita a disponibilidade de Bedrock nativo que
-   aceite o cliente 26.34. Falix é o primeiro candidato pesquisado; a disponibilidade
-   da versão antiga não foi confirmada. Aternos e FreeMcServer são alternativas
-   condicionadas à mesma verificação.
-2. Registrar o domínio, porta e versão anunciados pelo único servidor escolhido.
-   O endereço definitivo ainda não foi informado.
+1. Concluído: Bedrock 1.26.34.3 instalado e iniciado na Falix em 07/12/2026.
+2. Registrado: bxmine.falix.dev, IPv4 observado 167.235.93.185, porta 24919.
+   O IPv4 é dinâmico e precisa ser atualizado se mudar na host.
 3. Confirmar a entrada em um mundo real com um cliente compatível antes de atribuir
    qualquer falha ao plugin do PS4.
 4. Implementar resolução DNS no adaptador PS4 e o perfil do único destino. A 0.1
@@ -25,15 +22,17 @@
 5. Investigar a descoberta LAN e os requisitos de autenticação do Minecraft 03.43.
    Há referências de patches em versões antigas, mas elas não comprovam suporte
    ao executável atual e não devem ser aplicadas diretamente.
-6. Compilar o PRX e testar no console: carregamento, menu LAN, conexão, saída do
-   jogo, reconexão e preservação do funcionamento normal sem o plugin.
+6. PRX compilado e inspecionado estaticamente. Falta testar no console:
+   carregamento, menu LAN, conexão, saída do jogo, reconexão e preservação do
+   funcionamento normal sem o plugin. Use docs/INSTALAR-PS4.md.
 
 ## Limites da 0.1
 
-Nenhum PRX foi compilado, nenhum firmware foi validado e a entrada sem PSN/PS Plus
-não foi demonstrada. Publicar este repositório não hospeda o mundo nem valida a
-compatibilidade com uma host. O backend Python é para uma máquina sob controle
-do administrador; não é uma integração automática com painéis de hosts gratuitas.
+Há um PRX experimental compilado, mas nenhum firmware foi validado e a entrada
+sem PSN/PS Plus não foi demonstrada. O mundo está na Falix; o site fica na
+Cloudflare. A integração oficial Falix foi implementada e testada com fixtures,
+aguardando chave autorizada para testar as operações reais. O backend Python
+permanece como alternativa para máquinas sob controle do administrador.
 
 ## Referências pesquisadas
 

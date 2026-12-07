@@ -52,8 +52,9 @@ são rejeitadas. Se a Falix mudar o IP, atualize `dist/server-profile.json`,
 os valores de destino em `dist/app.js` e os textos em `dist/index.html`, teste e
 publique antes de regenerar o INI.
 
-A instalação da host não valida a ponte. Ainda falta compilar o PRX com o SDK,
+A instalação da host não valida a ponte. O PRX já foi compilado com o SDK e verificado estaticamente. Falta
 carregá-lo no console e testar descoberta LAN, transporte, autenticação e entrada.
+Veja [INSTALAR-PS4.md](INSTALAR-PS4.md).
 Não há conexão automática ao PS4 pelo site ou pelo acesso à conta Falix.
 
 No teste real, anote firmware, versão do GoldHEN, CUSA/APP_VER, versão exibida

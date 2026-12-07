@@ -6,7 +6,7 @@ O painel foi publicado em 7 de dezembro de 2026 como um Cloudflare Worker de
 arquivos estáticos, sem compra de plano. A atualização inclui um adaptador
 autenticado para a API Falix, descrito em [FALIX.md](FALIX.md). Não há processo
 Minecraft ou armazenamento do mundo nesse endereço. O plugin ainda não tem
-binário compilado e validado no PS4.
+validação no PS4; há um PRX compilado e verificado estaticamente.
 
 ## Preparar uma atualização
 
@@ -34,12 +34,11 @@ atualizam automaticamente o site; uma integração contínua ainda não foi cria
 O teste local verifica as rotas, conteúdo, cabeçalhos, cache, métodos HTTP e ZIP.
 Depois de publicar, abra o site e confira a navegação e o download.
 `/healthz` informa explicitamente que o mundo não é executado neste Worker e que
-não há binário de plugin disponível. `/api/falix/` só aceita as três operações
+o plugin ainda não passou em teste de hardware. `/api/falix/` só aceita as três operações
 descritas no documento de integração. As rotas antigas `/api/status` e
 `/api/control` não oferecem o backend Python neste Worker.
 
-Para administrar um mundo real, instale o backend e o BDS em uma hospedagem
-compatível, exponha a API por HTTPS e configure a origem permitida para o
-endereço público acima. Hospedagens gerenciadas que não aceitem executar Python
-não conseguem executar este backend; o painel não possui uma integração nativa
-com elas nesta versão.
+Para o BX-MINE na Falix, use o adaptador oficial com uma chave do proprietário.
+O backend Python continua disponível como alternativa para VPS sob seu controle;
+ele exige HTTPS e origem permitida configurada para o endereço do painel. Não
+precisa ser executado dentro do servidor Bedrock da Falix.

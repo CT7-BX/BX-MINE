@@ -17,6 +17,8 @@ ASSETS = {
     '/styles.css': ('styles.css', 'text/css; charset=utf-8'),
     '/compatibility.json': ('compatibility.json', 'application/json; charset=utf-8'),
     '/server-profile.json': ('server-profile.json', 'application/json; charset=utf-8'),
+    '/downloads/bx-mine-build.json': ('downloads/bx-mine-build.json', 'application/json; charset=utf-8'),
+    '/downloads/INSTALAR-PS4.md': ('downloads/INSTALAR-PS4.md', 'text/plain; charset=utf-8'),
 }
 assets = {}
 for route, (name, mime) in ASSETS.items():
@@ -29,6 +31,11 @@ prefix += 'const assets = Object.freeze(' + json.dumps(assets, ensure_ascii=Fals
 prefix += 'const archiveBase64 = ' + json.dumps(base64.b64encode(archive).decode()) + ';\n'
 prefix += 'const archiveEtag = ' + json.dumps('"' + hashlib.sha256(archive).hexdigest() + '"') + ';\n'
 prefix += (ROOT / 'worker/falix.mjs').read_text(encoding='utf-8').replace('export async function handleFalix','async function handleFalix') + '\n'
+binary_assets={}
+for name,mime in [('bx-mine.prx','application/octet-stream'),('BX-MINE-PS4-teste-v0.1.1.zip','application/zip')]:
+    raw=(ROOT/'dist/downloads'/name).read_bytes()
+    binary_assets['/downloads/'+name]={'body':base64.b64encode(raw).decode(),'type':mime,'name':name,'etag':'"'+hashlib.sha256(raw).hexdigest()+'"'}
+prefix += 'const binaryAssets = Object.freeze(' + json.dumps(binary_assets) + ');\n'
 runtime = r'''
 function headers(type, etag) {
   return {
@@ -49,8 +56,14 @@ export default {
       return new Response('Method not allowed', {status:405, headers:{...headers('text/plain; charset=utf-8'), Allow:'GET, HEAD'}});
     }
     if (path === '/healthz') {
-      return new Response(request.method === 'HEAD' ? null : JSON.stringify({site:'BX-MINE', minecraft_server_hosted:false, remote_host:'Falix', falix_server_id:3602631, live_status_requires_owner_key:true, plugin_binary_available:false}),
+      return new Response(request.method === 'HEAD' ? null : JSON.stringify({site:'BX-MINE', minecraft_server_hosted:false, remote_host:'Falix', falix_server_id:3602631, live_status_requires_owner_key:true, plugin_binary_available:true, plugin_hardware_validated:false}),
         {headers:{...headers('application/json; charset=utf-8'), 'Cache-Control':'no-store'}});
+    }
+    if(Object.hasOwn(binaryAssets,path)) {
+      const asset=binaryAssets[path];
+      const h={...headers(asset.type,asset.etag),'Content-Disposition':'attachment; filename="'+asset.name+'"'};
+      if(request.headers.get('If-None-Match')===asset.etag)return new Response(null,{status:304,headers:h});
+      return new Response(request.method==='HEAD'?null:Uint8Array.from(atob(asset.body),c=>c.charCodeAt(0)),{headers:h});
     }
     if (path === '/downloads/BX-MINE-v0.1-projeto.zip') {
       const h = {...headers('application/zip',archiveEtag), 'Content-Disposition':'attachment; filename="BX-MINE-v0.1-projeto.zip"'};

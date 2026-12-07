@@ -1,9 +1,11 @@
 import importlib.util
 import io
+import errno
 import json
 import os
 from pathlib import Path
 import socket
+import select
 import struct
 import subprocess
 import tempfile
@@ -143,13 +145,25 @@ class RelayIntegrationTest(unittest.TestCase):
                 except socket.timeout:pass
                 except OSError:break
         thread=threading.Thread(target=echo,daemon=True);thread.start()
+        self.addCleanup(thread.join,timeout=1)
+        self.addCleanup(remote.close)
+        self.addCleanup(live.clear)
         with tempfile.TemporaryDirectory() as tmp:
             config=Path(tmp)/'test.ini'
             config.write_text(f'enabled=true\nremote_ip=127.0.0.1\nconsole_ip=127.0.0.1\nremote_port={remote.getsockname()[1]}\nlisten_port={listen_port}\n')
             proc=subprocess.Popen([str(binary),str(config)],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE,text=True)
             clients=[]
+            startup=[]
             try:
-                time.sleep(.15)
+                deadline=time.monotonic()+5
+                while time.monotonic()<deadline:
+                    if not select.select([proc.stderr],[],[],max(0,deadline-time.monotonic()))[0]:break
+                    line=proc.stderr.readline()
+                    if not line:break
+                    startup.append(line)
+                    if 'relay-listening-experimental' in line:break
+                self.assertIn('relay-listening-experimental',''.join(startup),
+                              'Relay did not become ready: '+''.join(startup))
                 for nonce in (b'client01',b'client02'):
                     client=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);client.bind(('127.0.0.1',0));client.settimeout(2);clients.append(client)
                     packet=b'\x01'+nonce+app.MAGIC+b'clientid'
@@ -163,15 +177,20 @@ class RelayIntegrationTest(unittest.TestCase):
                     self.assertEqual(client.recvfrom(2048)[0],payload)
                 self.assertEqual(len(set(seen)),2,'each client needs an isolated upstream socket')
                 # A different loopback address is not the configured console.
-                bad=socket.socket(socket.AF_INET,socket.SOCK_DGRAM);bad.bind(('127.0.0.2',0));bad.settimeout(.2)
-                try:
-                    bad.sendto(b'\x01'+b'bad-test'+app.MAGIC+b'clientid',('127.0.0.1',listen_port))
-                    with self.assertRaises(socket.timeout):bad.recvfrom(2048)
-                finally:bad.close()
+                with self.subTest('reject a different loopback source'):
+                    with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as bad:
+                        try:bad.bind(('127.0.0.2',0))
+                        except OSError as error:
+                            if error.errno==errno.EADDRNOTAVAIL:
+                                self.skipTest('Host has no 127.0.0.2 loopback alias; source rejection not exercised.')
+                            raise
+                        bad.settimeout(.2)
+                        bad.sendto(b'\x01'+b'bad-test'+app.MAGIC+b'clientid',('127.0.0.1',listen_port))
+                        with self.assertRaises(socket.timeout):bad.recvfrom(2048)
             finally:
                 for client in clients:client.close()
                 proc.terminate();proc.wait(timeout=3)
-                output=proc.stderr.read();proc.stderr.close()
+                output=''.join(startup)+proc.stderr.read();proc.stderr.close()
                 self.assertIn('relay-stopped',output)
         live.clear();remote.close();thread.join(timeout=1)
 

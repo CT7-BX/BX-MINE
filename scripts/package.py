@@ -15,7 +15,7 @@ OUTPUT.mkdir(parents=True,exist_ok=True)
 name='BX-MINE-v0.1-projeto.zip'
 target=OUTPUT/name
 files=[]
-for directory in ('dist','plugin','server','tests','docs','scripts','worker'):
+for directory in ('dist','plugin','server','tests','docs','scripts','worker','third_party'):
     for path in sorted((ROOT/directory).rglob('*')):
         rel=path.relative_to(ROOT)
         if not path.is_file() or path.is_symlink():continue

@@ -4,9 +4,12 @@
 
 O painel, tutorial e downloads estão disponíveis. O mundo BX-MINE foi instalado
 na Falix e iniciou com Bedrock 1.26.34.3 em 07/12/2026. O plugin PS4 continua
-experimental, sem binário validado. O estado atual exige consulta à host.
+experimental: há um PRX compilado com verificações estáticas, ainda sem teste
+no console. O estado atual exige consulta à host.
 Veja [como o site é publicado](docs/PUBLICACAO.md).
 Veja [a integração Falix e o teste pendente no PS4](docs/FALIX.md).
+**[Baixar kit experimental PS4](https://bx-mine.4rt949zpj8.workers.dev/downloads/BX-MINE-PS4-teste-v0.1.1.zip)** ·
+[Instalação e resultados esperados](docs/INSTALAR-PS4.md)
 
 Plataforma experimental para preparar um servidor privado e uma ponte de rede
 carregada pelo GoldHEN junto do Minecraft.
@@ -29,7 +32,7 @@ O código C continua configurável por INI e não oferece suporte a domínio/DNS
 | API Falix | Adaptador implementado e testado com fixtures; falta chave autorizada para validar chamadas reais |
 | Backend | Serviço Python executável, controle do BDS, consulta RakNet, logs e backups |
 | Ponte de rede | Código C compartilhado entre o teste local e o adaptador do PS4 |
-| Plugin PS4 | Código-fonte e Makefile; não há PRX compilado neste pacote |
+| Plugin PS4 | PRX compilado; formato SELF e exports Orbis verificados; sem teste no console |
 | Servidor Minecraft | Instalado na Falix, Bedrock 1.26.34.3; inicialização confirmada; hiberna sem jogadores |
 | Entrada sem PSN/PS Plus | Não demonstrada; esta versão não modifica autenticação |
 | Firmwares testados no PS4 | Nenhum |
@@ -112,7 +115,8 @@ Minecraft nem decodifica o protocolo completo do jogo.
   autenticação, relay autenticado de longa distância ou túnel privado neste pacote.
 - Atualizações com outro transporte, como NetherNet, não são suportadas por esta
   ponte RakNet. Não há atualização automática do Minecraft ou do servidor.
-- O plugin ainda não foi compilado, carregado, medido nem testado em PS4 real.
+- O plugin foi compilado e verificado estaticamente, mas não foi carregado,
+  medido ou testado em PS4 real.
   Não se declara nenhum firmware compatível com BX-MINE.
 
 ### Compilação local da ponte
@@ -142,11 +146,23 @@ make -C plugin ps4
 O Makefile usa `clang` e `ld.lld` no PATH. Em macOS, a instalação LLVM deve permitir
 emitir ELF x86-64 e a ferramenta `create-fself` do OpenOrbis deve executar no host.
 Saída esperada após uma compilação real: `plugin/build/bx-mine.prx`.
-O comando não foi concluído neste ambiente por falta do toolchain/SDK.
+Uma compilação real foi concluída em macOS arm64 com Apple Clang 21,
+OpenOrbis 0.5.4, CRT do GoldHEN SDK e LLD 19.1.7 fornecido pelo Zig 0.14.1.
+Para repetir com downloads oficiais e verificação de integridade:
+
+```sh
+python3 scripts/build-ps4.py
+python3 scripts/package-ps4.py
+```
+
+O script prepara as dependências em `.release/toolchains`, sem instalação global.
+Em hosts diferentes de macOS arm64, LLVM com `ld.lld` deve estar instalado.
+O manifesto publicado contém SHA-256 do PRX e dos arquivos de código-fonte.
 
 ### Instalação de uma build experimental
 
-Somente quando o PRX tiver sido efetivamente compilado:
+O kit disponível já contém o PRX compilado. Use o procedimento detalhado em
+[docs/INSTALAR-PS4.md](docs/INSTALAR-PS4.md); comece com a ponte desativada.
 
 1. Feche o Minecraft e faça backup de `/data/GoldHEN/plugins.ini`.
 2. Transfira `bx-mine.prx` para `/data/GoldHEN/plugins/`.

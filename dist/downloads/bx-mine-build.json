@@ -1,0 +1,30 @@
+{
+  "format": "Orbis dynamic library / fake SELF",
+  "architecture": "x86-64",
+  "size": 54784,
+  "sha256": "58376d281d5de8015a0af7d0c5fa520cce67866d79af01ff1a9c0ad63621b1cd",
+  "required_exports": [
+    "plugin_load",
+    "plugin_unload",
+    "g_pluginName",
+    "g_pluginDesc",
+    "g_pluginAuth",
+    "g_pluginVersion"
+  ],
+  "static_checks_passed": true,
+  "hardware_validated": false,
+  "release": "0.1.1-experimental",
+  "title_id": "CUSA00265",
+  "app_version": "03.43",
+  "minecraft_target": "26.34",
+  "openorbis_version": "0.5.4",
+  "openorbis_archive_sha256": "3c7cd5bb593ca74fa1c13fd59f3938dc0fc07985167f7275063019e63abe4526",
+  "goldhen_sdk_commit": "bcea3c7ef01dac6d7f9f49ebf9e90fe66d86f5f7",
+  "build_host": "Darwin arm64",
+  "sources": {
+    "plugin/source/main.c": "a7590ebf6dfd53457fd62d231bab041997dcbf1712ecbb5e652a9b97e95cceba",
+    "plugin/source/bridge.c": "aa3cfd8835f6d54252dea483382ff33b78c363a5d960c5c6bb09e4665ff4df33",
+    "plugin/source/bridge.h": "4b5bb95bb863dc9086a19741d9be155c678ac499a3ebbf2d33e9a73d84b671b7",
+    "plugin/Makefile": "1ff826ad3b051b1066e672c83989614ad78a9a3e539a9ae78ec4545439df8a3b"
+  }
+}

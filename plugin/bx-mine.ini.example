@@ -1,8 +1,8 @@
-# Experimental bridge. Disabled until a real backend and console are configured.
+# Experimental bridge. Start disabled to check loading before testing networking.
 enabled=false
 # Numeric IPv4 of the game server, not the HTTPS website.
-remote_ip=192.0.2.10
-remote_port=19132
+remote_ip=167.235.93.185
+remote_port=24919
 # Actual IPv4 of this PS4. Only it and loopback can use the bridge.
-console_ip=192.168.1.100
+console_ip=0.0.0.0
 listen_port=19132
