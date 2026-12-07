@@ -2,6 +2,7 @@
 """Build the public source ZIP and a self-contained offline dashboard."""
 import base64
 import argparse
+import re
 from pathlib import Path
 import zipfile
 
@@ -33,8 +34,7 @@ downloads.mkdir(exist_ok=True)
 (downloads/name).write_bytes(target.read_bytes())
 html=(ROOT/'dist/index.html').read_text()
 html=html.replace('<link rel="stylesheet" href="styles.css">','<style>'+(ROOT/'dist/styles.css').read_text()+'</style>')
-html=html.replace('<script defer src="app.js"></script>','<script defer src="app.js"></script>')
-html=html.replace('<script defer src="app.js"></script>','')
+html=re.sub(r'<script defer src="app\.js(?:\?[^"\s]*)?"></script>','',html)
 html=html.replace('</body>','<script>'+(ROOT/'dist/app.js').read_text()+'</script></body>')
 html=html.replace('href="downloads/'+name+'"','href="data:application/zip;base64,'+base64.b64encode(target.read_bytes()).decode()+'"')
 (OUTPUT/'BX-MINE-v0.1.html').write_text(html)
