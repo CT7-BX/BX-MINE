@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 """Build the public source ZIP and a self-contained offline dashboard."""
 import base64
+import argparse
 from pathlib import Path
 import zipfile
 
 ROOT=Path(__file__).resolve().parents[1]
-OUTPUT=ROOT.parent.parent/'outputs'
+parser=argparse.ArgumentParser()
+parser.add_argument('--output-dir',type=Path,default=ROOT.parent.parent/'outputs')
+args=parser.parse_args()
+OUTPUT=args.output_dir.resolve()
 OUTPUT.mkdir(parents=True,exist_ok=True)
 name='BX-MINE-v0.1-projeto.zip'
 target=OUTPUT/name
 files=[]
-for directory in ('dist','plugin','server','tests','docs','scripts'):
+for directory in ('dist','plugin','server','tests','docs','scripts','worker'):
     for path in sorted((ROOT/directory).rglob('*')):
         rel=path.relative_to(ROOT)
         if not path.is_file() or path.is_symlink():continue

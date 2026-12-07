@@ -1,0 +1,15 @@
+{
+  "name": "BX-MINE",
+  "provider": "Falix",
+  "server_id": 3602631,
+  "panel_url": "https://client.falixnodes.net/server/3602631/console",
+  "backups_url": "https://client.falixnodes.net/server/3602631/backups",
+  "domain": "bxmine.falix.dev",
+  "remote_ip": "167.235.93.185",
+  "remote_port": 24919,
+  "installed_version": "1.26.34.3",
+  "installation_verified_at": "2026-12-07T11:28:38Z",
+  "last_observed_state": "hibernating",
+  "observation_note": "Observação no painel em 07/12/2026; o estado atual exige consulta autenticada.",
+  "ps4_validated": false
+}

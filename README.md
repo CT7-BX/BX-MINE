@@ -2,9 +2,11 @@
 
 **Site publicado:** [Abrir BX-MINE](https://bx-mine.4rt949zpj8.workers.dev/)
 
-O painel, tutorial e downloads estão disponíveis. O mundo Minecraft ainda não
-está hospedado e o plugin PS4 continua experimental, sem binário validado.
+O painel, tutorial e downloads estão disponíveis. O mundo BX-MINE foi instalado
+na Falix e iniciou com Bedrock 1.26.34.3 em 07/12/2026. O plugin PS4 continua
+experimental, sem binário validado. O estado atual exige consulta à host.
 Veja [como o site é publicado](docs/PUBLICACAO.md).
+Veja [a integração Falix e o teste pendente no PS4](docs/FALIX.md).
 
 Plataforma experimental para preparar um servidor privado e uma ponte de rede
 carregada pelo GoldHEN junto do Minecraft.
@@ -16,18 +18,19 @@ carregada pelo GoldHEN junto do Minecraft.
 Esta primeira fase será dedicada a **um único servidor escolhido pelo proprietário**,
 priorizando uma host gratuita. Adicionar outros servidores fica para uma fase futura.
 O plano e as verificações pendentes estão em [docs/PLANO.md](docs/PLANO.md).
-A versão 0.1 ainda contém um gerador de configuração de desenvolvimento; o destino
-único e o suporte a domínio/DNS não estão implementados no plugin atual.
+O site gera configuração somente para o destino atual do BX-MINE na Falix.
+O código C continua configurável por INI e não oferece suporte a domínio/DNS.
 
 ## Estado real
 
 | Componente | Entrega |
 | --- | --- |
-| Site | Painel responsivo, configuração INI/JSON, tutorial e catálogo de compatibilidade |
+| Site | Painel publicado, configuração INI/JSON, tutorial e integração oficial Falix para um servidor |
+| API Falix | Adaptador implementado e testado com fixtures; falta chave autorizada para validar chamadas reais |
 | Backend | Serviço Python executável, controle do BDS, consulta RakNet, logs e backups |
 | Ponte de rede | Código C compartilhado entre o teste local e o adaptador do PS4 |
 | Plugin PS4 | Código-fonte e Makefile; não há PRX compilado neste pacote |
-| Servidor Minecraft | Não instalado nem hospedado; executável oficial não incluído |
+| Servidor Minecraft | Instalado na Falix, Bedrock 1.26.34.3; inicialização confirmada; hiberna sem jogadores |
 | Entrada sem PSN/PS Plus | Não demonstrada; esta versão não modifica autenticação |
 | Firmwares testados no PS4 | Nenhum |
 

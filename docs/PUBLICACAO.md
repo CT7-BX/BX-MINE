@@ -3,8 +3,9 @@
 Endereço público: https://bx-mine.4rt949zpj8.workers.dev/
 
 O painel foi publicado em 7 de dezembro de 2026 como um Cloudflare Worker de
-arquivos estáticos, sem compra de plano. Não há processo Minecraft, armazenamento
-do mundo ou backend de administração nesse endereço. O plugin ainda não tem
+arquivos estáticos, sem compra de plano. A atualização inclui um adaptador
+autenticado para a API Falix, descrito em [FALIX.md](FALIX.md). Não há processo
+Minecraft ou armazenamento do mundo nesse endereço. O plugin ainda não tem
 binário compilado e validado no PS4.
 
 ## Preparar uma atualização
@@ -32,8 +33,10 @@ atualizam automaticamente o site; uma integração contínua ainda não foi cria
 
 O teste local verifica as rotas, conteúdo, cabeçalhos, cache, métodos HTTP e ZIP.
 Depois de publicar, abra o site e confira a navegação e o download.
-`/healthz` informa explicitamente que o mundo não está hospedado e que não há
-binário de plugin disponível. `/api/` não oferece o backend de administração.
+`/healthz` informa explicitamente que o mundo não é executado neste Worker e que
+não há binário de plugin disponível. `/api/falix/` só aceita as três operações
+descritas no documento de integração. As rotas antigas `/api/status` e
+`/api/control` não oferecem o backend Python neste Worker.
 
 Para administrar um mundo real, instale o backend e o BDS em uma hospedagem
 compatível, exponha a API por HTTPS e configure a origem permitida para o
