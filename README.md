@@ -1,5 +1,11 @@
 # BX-MINE 0.1 — Minecraft 26.34 no PS4
 
+**Site publicado:** [Abrir BX-MINE](https://bx-mine.4rt949zpj8.workers.dev/)
+
+O painel, tutorial e downloads estão disponíveis. O mundo Minecraft ainda não
+está hospedado e o plugin PS4 continua experimental, sem binário validado.
+Veja [como o site é publicado](docs/PUBLICACAO.md).
+
 Plataforma experimental para preparar um servidor privado e uma ponte de rede
 carregada pelo GoldHEN junto do Minecraft.
 
@@ -188,9 +194,9 @@ reescrita de portas e isolamento de sessões, e testam autenticação/configura�
 respostas RakNet e backup. O teste de processo usa um processo fixture, não BDS.
 Nenhum desses testes comprova login ou jogabilidade em um PS4.
 
-O relatório de verificações e bloqueios desta entrega está em
-`docs/VALIDACAO.md`. A tentativa de publicar o painel ficou bloqueada por
-resolução de rede no ambiente de desenvolvimento. A distribuição inclui uma
+O relatório de verificações e bloqueios da entrega inicial está em
+`docs/VALIDACAO.md`. A publicação posterior do painel na Cloudflare está descrita
+em [docs/PUBLICACAO.md](docs/PUBLICACAO.md). A distribuição também inclui uma
 versão HTML independente para abrir diretamente no navegador. Ela pode gerar
 configurações sem hospedagem; o controle de mundo exige o backend real.
 
