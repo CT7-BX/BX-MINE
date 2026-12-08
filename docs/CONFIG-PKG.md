@@ -1,4 +1,4 @@
-# BX-MINE Config 0.2.0 — instalação pelo próprio PS4
+# BX-MINE Config 0.2.1 — instalação pelo próprio PS4
 
 Estado: aplicativo experimental. A compilação só publica o PKG após testes do
 instalador, validação interna do pacote e extração com comparação dos arquivos.
@@ -96,3 +96,16 @@ Esta versão inclui início ao abrir Minecraft. Veja [AUTO-POWER.md](AUTO-POWER.
 para ativar pelo site e importar o acesso por USB. O desligamento vazio fica
 a cargo da política nativa da Falix. Não é feito teste de energia sem a chave
 do proprietário, nem teste de entrada no jogo sem validação no PS4.
+
+## Correção 0.2.1: fechamento ao instalar
+
+O relato CE-34878-0 após Instalar tudo motivou o carregamento explícito de
+NET e NETCTL antes da primeira consulta do IP. Também foram corrigidos o
+fechamento dos diálogos, a leitura estrita do botão e a carga dos serviços
+de usuário e diálogo. Isso corrige defeitos identificados no código, mas
+não confirma a causa exata do erro no console sem o novo teste.
+
+O log /data/bx-mine-config-startup.log registra as etapas antes e depois das
+chamadas de inicialização, consulta do IP e instalação de arquivos. Ele não
+registra a chave Falix nem o token de automação. Caso ainda feche, preserve
+esse arquivo para identificar a última etapa concluída.

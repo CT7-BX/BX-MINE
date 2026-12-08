@@ -7,6 +7,7 @@ on:
       - 'plugin/**'
       - 'worker/auto-power*'
       - 'tests/*power*'
+      - 'tests/*ui*'
       - 'package*.json'
       - 'vitest.power.config.mjs'
       - 'scripts/build-config-pkg.py'
@@ -26,6 +27,8 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - name: Native installer tests
         run: python3 -m unittest discover -s tests -p test_ps4_config.py -v
+      - name: Install button regression tests
+        run: python3 -m unittest discover -s tests -p test_config_ui.py -v
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: 24
@@ -44,9 +47,9 @@ jobs:
       - name: Save build
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: BX-MINE-Config-v0.2.0
+          name: BX-MINE-Config-v0.2.1
           path: |
-            dist/downloads/BX-MINE-Config-v0.2.0.pkg
+            dist/downloads/BX-MINE-Config-v0.2.1.pkg
             dist/downloads/BX-MINE-Config-build.json
             docs/CONFIG-PKG.md
             docs/AUTO-POWER.md
@@ -61,7 +64,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
         with:
-          name: BX-MINE-Config-v0.2.0
+          name: BX-MINE-Config-v0.2.1
           path: output
       - name: Publish experimental package
         env:
@@ -69,9 +72,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
           BX_BUILD_SHA: ${{ github.sha }}
         run: |
-          tag="config-v0.2.0-${BX_BUILD_SHA:0:7}"
+          tag="config-v0.2.1-${BX_BUILD_SHA:0:7}"
           printf '%s\n' \
-            'Configurador local para PS4 com GoldHEN.' \
+            'Correcao experimental do CE-34878-0 ao escolher Instalar tudo.' \
+            'Carrega NET e NETCTL antes de consultar o IP; fecha os dialogos na ordem correta.' \
+            'Log: /data/bx-mine-config-startup.log. Ainda requer teste real no PS4.' \
             '' \
             'Instale o PKG e abra BX-MINE Config com Minecraft fechado. Use Instalar tudo.' \
             'Backup e leitura de confirmacao incluidos. A ponte fica desativada no primeiro teste.' \
@@ -81,7 +86,7 @@ jobs:
             '' \
             'Build experimental: verificacoes de pacote e testes de arquivos nao substituem teste no PS4. Entrada no servidor ainda nao validada.' \
             > release-notes.txt
-          pkg=$(find output -name BX-MINE-Config-v0.2.0.pkg -type f -print -quit)
+          pkg=$(find output -name BX-MINE-Config-v0.2.1.pkg -type f -print -quit)
           manifest=$(find output -name BX-MINE-Config-build.json -type f -print -quit)
           guide=$(find output -name CONFIG-PKG.md -type f -print -quit)
           test -n "$pkg"
@@ -95,6 +100,6 @@ jobs:
             gh release upload "$tag" "$pkg" "$manifest" "$guide" "$auto_guide" "$prx" --clobber
           else
             gh release create "$tag" --target "$BX_BUILD_SHA" --prerelease \
-              --title 'BX-MINE Config 0.2.0 - Auto Power experimental' \
+              --title 'BX-MINE Config 0.2.1 - correcao Instalar tudo' \
               --notes-file release-notes.txt "$pkg" "$manifest" "$guide" "$auto_guide" "$prx"
           fi

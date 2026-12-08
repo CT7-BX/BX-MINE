@@ -2,58 +2,112 @@
 #include <stdint.h>
 #include <string.h>
 #include <unistd.h>
+#include <fcntl.h>
+#include <stdarg.h>
+#include <stddef.h>
+#ifdef BX_CONFIG_UI_TEST
+#include "../tests/ps4_ui_stubs.h"
+#else
 #include <orbis/CommonDialog.h>
 #include <orbis/MsgDialog.h>
 #include <orbis/Sysmodule.h>
 #include <orbis/NetCtl.h>
 #include <orbis/libkernel.h>
+#include <orbis/Net.h>
+#include <orbis/UserService.h>
+#include <orbis/SystemService.h>
+#endif
 #include "core.h"
 #include "payload.h"
 
-/* Follows OpenOrbis' system-dialog sample; no firmware offsets or kernel patches. */
+#ifndef BX_CONFIG_LOG_PATH
+#define BX_CONFIG_LOG_PATH "/data/bx-mine-config-startup.log"
+#endif
+static int32_t dialog_user=0;
+static void ui_log(const char *event,int32_t rc) {
+    char line[256];int n=snprintf(line,sizeof(line),"BX-MINE Config 0.2.1: %s rc=0x%08x\n",event,(unsigned)rc);
+    int fd=open(BX_CONFIG_LOG_PATH,O_WRONLY|O_CREAT|O_APPEND,0644);
+    if(fd>=0){if(n>0&&(size_t)n<sizeof(line)){ssize_t ignored=write(fd,line,(size_t)n);(void)ignored;fsync(fd);}close(fd);}
+}
+static int load_internal(enum OrbisSysModuleInternal module,const char *label) {
+    ui_log(label,0);
+    // The SDK declares an unsigned return; cast before testing an error code.
+    int32_t rc=(int32_t)sceSysmoduleLoadModuleInternal(module);
+    ui_log(label,rc);return rc<0?-1:0;
+}
+static int init_ui(void) {
+    ui_log("main-enter",0);
+    if(load_internal(ORBIS_SYSMODULE_INTERNAL_SYSTEM_SERVICE,"load-system-service")||
+       load_internal(ORBIS_SYSMODULE_INTERNAL_USER_SERVICE,"load-user-service")||
+       load_internal(ORBIS_SYSMODULE_INTERNAL_COMMON_DIALOG,"load-common-dialog"))return -1;
+    OrbisUserServiceInitializeParams user;memset(&user,0,sizeof(user));user.priority=ORBIS_KERNEL_PRIO_FIFO_LOWEST;
+    int32_t rc=sceUserServiceInitialize(&user);ui_log("user-initialize",rc);
+    rc=sceUserServiceGetInitialUser(&dialog_user);ui_log("user-get-initial",rc);
+    if(rc<0||dialog_user<0)return -1;
+    rc=sceCommonDialogInitialize();ui_log("common-dialog-initialize",rc);if(rc<0)return -1;
+    rc=sceSysmoduleLoadModule(ORBIS_SYSMODULE_MESSAGE_DIALOG);ui_log("load-message-dialog",rc);
+    return rc<0?-1:0;
+}
+/* Load each library before its first call; no firmware offsets or kernel patches. */
 static int dialog(const char *text,const char *first,const char *second) {
     OrbisMsgDialogParam param;OrbisMsgDialogUserMessageParam user;
-    OrbisMsgDialogButtonsParam buttons;OrbisMsgDialogResult result;
+    OrbisMsgDialogButtonsParam buttons;
+    union {OrbisMsgDialogResult value;unsigned char space[256];} result;
+    char bounded[512];size_t length=0;
+    while(text[length]&&length<sizeof(bounded)-1){unsigned char c=(unsigned char)text[length];bounded[length]=(c>=32&&c<127)||c=='\n'?(char)c:'?';length++;}
+    bounded[length]=0;
     memset(&param,0,sizeof(param));memset(&user,0,sizeof(user));memset(&buttons,0,sizeof(buttons));memset(&result,0,sizeof(result));
     param.baseParam.size=sizeof(param.baseParam);
     param.baseParam.magic=(uint32_t)(ORBIS_COMMON_DIALOG_MAGIC_NUMBER+(uintptr_t)&param.baseParam);
     param.size=sizeof(param);param.mode=ORBIS_MSG_DIALOG_MODE_USER_MSG;param.userMsgParam=&user;
-    user.msg=text;
+    param.userId=dialog_user;user.msg=bounded;
     if(second){user.buttonType=ORBIS_MSG_DIALOG_BUTTON_TYPE_2BUTTONS;buttons.msg1=first;buttons.msg2=second;user.buttonsParam=&buttons;}
     else user.buttonType=ORBIS_MSG_DIALOG_BUTTON_TYPE_OK;
-    int rc=sceMsgDialogInitialize();if(rc<0)return -1;
+    int rc=sceMsgDialogInitialize();ui_log("dialog-initialize",rc);if(rc<0)return -1;
     rc=sceMsgDialogOpen(&param);
-    if(rc<0){sceMsgDialogTerminate();return -1;}
+    ui_log("dialog-open",rc);if(rc<0){sceMsgDialogTerminate();return -1;}
     for(;;){
         OrbisCommonDialogStatus status=sceMsgDialogUpdateStatus();
         if(status==ORBIS_COMMON_DIALOG_STATUS_FINISHED)break;
         if(status==ORBIS_COMMON_DIALOG_STATUS_NONE){sceMsgDialogTerminate();return -1;}
         sceKernelUsleep(16000);
     }
-    rc=sceMsgDialogGetResult(&result);sceMsgDialogTerminate();
-    if(rc<0||result.result!=ORBIS_COMMON_DIALOG_RESULT_OK)return 0;
-    return (int)result.buttonId;
+    rc=sceMsgDialogGetResult(&result.value);ui_log("dialog-get-result",rc);
+    int close_rc=sceMsgDialogClose();ui_log("dialog-close",close_rc);
+    int term_rc=sceMsgDialogTerminate();ui_log("dialog-terminate",term_rc);
+    if(rc<0||close_rc<0||term_rc<0)return -1;
+    if(result.value.result!=ORBIS_COMMON_DIALOG_RESULT_OK)return 0;
+    if(result.value.buttonId!=1&&result.value.buttonId!=2){ui_log("dialog-result-invalid",result.value.buttonId);return -1;}
+    ui_log("dialog-choice",result.value.buttonId);return (int)result.value.buttonId;
 }
 static int local_ip(char ip[16]) {
+    ui_log("local-ip-begin",0);
+    if(load_internal(ORBIS_SYSMODULE_INTERNAL_NET,"load-net")||
+       load_internal(ORBIS_SYSMODULE_INTERNAL_NETCTL,"load-netctl"))return -1;
     OrbisNetCtlInfo info;memset(&info,0,sizeof(info));
-    sceNetCtlInit();
-    if(sceNetCtlGetInfo(ORBIS_NET_CTL_INFO_IP_ADDRESS,&info)<0||!info.ip_address[0])return -1;
+    int32_t rc=sceNetInit();ui_log("net-initialize",rc);
+    rc=sceNetCtlInit();ui_log("netctl-initialize",rc);
+    rc=sceNetCtlGetInfo(ORBIS_NET_CTL_INFO_IP_ADDRESS,&info);ui_log("netctl-get-ip",rc);
+    info.ip_address[15]=0;
+    if(rc<0||!info.ip_address[0]||!strcmp(info.ip_address,"0.0.0.0"))return -1;
     memcpy(ip,info.ip_address,16);ip[15]=0;return 0;
 }
 static void install(int enabled) {
+    ui_log("install-selected",enabled);
     char ip[16],text[2700];bx_result r;
     if(local_ip(ip)){dialog("Nao foi possivel detectar o IPv4 do PS4. Conecte o console a rede local e abra novamente.","OK",NULL);return;}
-    int rc=bx_install("/data",bx_payload,sizeof(bx_payload),ip,enabled,&r);
+    ui_log("install-files-begin",0);
+    int rc=bx_install("/data",bx_payload,sizeof(bx_payload),ip,enabled,&r);ui_log("install-files-result",rc);
     if(rc)snprintf(text,sizeof(text),"BX-MINE Config - configuracao nao concluida\n\n%s\n\nBackup, se criado:\n%s",r.message,r.backup);
     else snprintf(text,sizeof(text),"BX-MINE Config - configuracao concluida\n\n%s\n\nIPv4 do PS4: %s\nPonte: %s\n\nAtive Enable Plugin Loader no GoldHEN se ainda estiver desligado. Feche este app e abra Minecraft CUSA00265 / 03.43.\n\n%s",r.message,ip,enabled?"ATIVA (experimental)":"DESATIVADA (teste de carregamento)",enabled?"Entrada no servidor ainda depende do teste no console.":"Depois de 10 segundos, use Diagnostico neste app. Esperado no log: plugin-loaded-experimental e disabled.");
     dialog(text,"OK",NULL);
 }
 int main(void) {
-    if(sceSysmoduleLoadModule(ORBIS_SYSMODULE_MESSAGE_DIALOG)<0||sceCommonDialogInitialize()<0){
-        printf("BX-MINE Config: dialog initialization failed.\n");return 1;
+    if(init_ui()<0){
+        ui_log("startup-failed",-1);printf("BX-MINE Config: inspect /data/bx-mine-config-startup.log\n");return 1;
     }
     for(;;){
-        int choice=dialog("BX-MINE Config 0.2.0 - Auto Power\n\nInstala o plugin, detecta o IP local e configura o servidor BX-MINE na Falix. Preserva os outros plugins e faz backup antes de substituir arquivos.\n\nFeche Minecraft antes de continuar.\n\nA primeira instalacao usa a ponte desativada para verificar o carregamento. Jogar sem PSN/PS Plus ainda nao foi validado.","Instalar tudo","Mais opcoes");
+        int choice=dialog("BX-MINE Config 0.2.1 - Auto Power\n\nInstala o plugin, detecta o IP local e configura o servidor BX-MINE na Falix. Preserva os outros plugins e faz backup antes de substituir arquivos.\n\nFeche Minecraft antes de continuar.\n\nA primeira instalacao usa a ponte desativada para verificar o carregamento. Jogar sem PSN/PS Plus ainda nao foi validado.","Instalar tudo","Mais opcoes");
         if(choice==1){install(0);continue;}
         if(choice!=2)break;
         choice=dialog("Auto Power\n\nAtive uma vez em bx-mine-power.4rt949zpj8.workers.dev e coloque bx-mine-power.ini na raiz do pendrive.\n\nA chave Falix fica cifrada no servico; o console recebe somente acesso para pedir o inicio. A Falix desliga quando o mundo fica vazio.","Automacao","Ponte / backup");
@@ -78,5 +132,7 @@ int main(void) {
         else break;
         if(dialog("Voltar ao menu do BX-MINE Config?","Voltar","Sair")!=1)break;
     }
+    ui_log("exit-requested",0);
+    int32_t exit_rc=sceSystemServiceLoadExec("exit",NULL);ui_log("exit-returned",exit_rc);
     return 0;
 }
