@@ -55,6 +55,18 @@ int32_t sceNetCtlGetInfo(int32_t type,OrbisNetCtlInfo *p){
 }
 int32_t sceSystemServiceLoadExec(const char *p,const char *args[]){assert(system_loaded);assert(!strcmp(p,"exit")&&!args);if(answers)assert(answer_index==answer_count);exit_calls++;return 0;}
 int main(void){
+ const char *root=getenv("BX_UI_TEST_ROOT");assert(root);
+ char bundled[1024],installed[1024],content[128]={0};bx_result power;
+ snprintf(bundled,sizeof(bundled),"%s/bundled.ini",root);
+ snprintf(installed,sizeof(installed),"%s/bx-mine-power.ini",root);
+ assert(import_bundled_power(root,bundled,&power)==1);
+ const char *fixture="enabled=true\ntoken=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n";
+ FILE *file=fopen(bundled,"wb");assert(file);assert(fwrite(fixture,1,strlen(fixture),file)==strlen(fixture));assert(fclose(file)==0);
+ assert(import_bundled_power(root,bundled,&power)==0);
+ file=fopen(installed,"rb");assert(file);assert(fread(content,1,sizeof(content)-1,file)==strlen(fixture));assert(fclose(file)==0);assert(!strcmp(content,fixture));
+ file=fopen(bundled,"wb");assert(file);assert(fputs("enabled=true\ntoken=invalid\n",file)>=0);assert(fclose(file)==0);
+ assert(import_bundled_power(root,bundled,&power)<0);
+ memset(content,0,sizeof(content));file=fopen(installed,"rb");assert(file);assert(fread(content,1,sizeof(content)-1,file)==strlen(fixture));assert(fclose(file)==0);assert(!strcmp(content,fixture));
  assert(init_ui()==0);
  assert(dialog("Start","Install","Other")==1);
  button=2;assert(dialog("More","One","Two")==2);

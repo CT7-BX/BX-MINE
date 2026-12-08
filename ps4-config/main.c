@@ -24,10 +24,19 @@
 #ifndef BX_CONFIG_LOG_PATH
 #define BX_CONFIG_LOG_PATH "/data/bx-mine-config-startup.log"
 #endif
+#ifndef BX_CONFIG_BUNDLED_POWER_PATH
+#define BX_CONFIG_BUNDLED_POWER_PATH "/app0/bx-mine-power.ini"
+#endif
+/* A configured private package carries a console capability, never a Falix key.
+   Generic packages have no such file and preserve any existing activation. */
+static int import_bundled_power(const char *root,const char *path,bx_result *result) {
+    if(access(path,F_OK)!=0)return 1;
+    return bx_import_power(root,path,result);
+}
 static int32_t dialog_user=0;
 static int32_t last_dialog_api=-1,last_dialog_code=-1,last_dialog_button=-1;
 static void ui_log(const char *event,int32_t rc) {
-    char line[256];int n=snprintf(line,sizeof(line),"BX-MINE Config 0.2.2: %s rc=0x%08x\n",event,(unsigned)rc);
+    char line[256];int n=snprintf(line,sizeof(line),"BX-MINE Config 0.2.3: %s rc=0x%08x\n",event,(unsigned)rc);
     int fd=open(BX_CONFIG_LOG_PATH,O_WRONLY|O_CREAT|O_APPEND,0644);
     if(fd>=0){if(n>0&&(size_t)n<sizeof(line)){ssize_t ignored=write(fd,line,(size_t)n);(void)ignored;fsync(fd);}close(fd);}
 }
@@ -125,18 +134,21 @@ static int local_ip(char ip[16]) {
     if(rc<0||!info.ip_address[0]||!strcmp(info.ip_address,"0.0.0.0"))return -1;
     memcpy(ip,info.ip_address,16);ip[15]=0;return 0;
 }
-static void install(int enabled) {
+static void install(int enabled,int setup_power) {
     ui_log("install-selected",enabled);
     char ip[16],text[2700];bx_result r;
     if(local_ip(ip)){dialog("Nao foi possivel detectar o IPv4 do PS4. Conecte o console a rede local e abra novamente.","OK",NULL);return;}
     ui_log("install-files-begin",0);
     int rc=bx_install("/data",bx_payload,sizeof(bx_payload),ip,enabled,&r);ui_log("install-files-result",rc);
+    bx_result power;int power_rc=1;
+    if(!rc&&setup_power){power_rc=import_bundled_power("/data",BX_CONFIG_BUNDLED_POWER_PATH,&power);ui_log("bundled-power-result",power_rc);}
 #ifndef BX_CONFIG_UI_TEST
-    int notice=bx_native_notify(rc?"BX-MINE: a configuracao nao foi concluida. Consulte a mensagem do configurador.":"BX-MINE 0.2.2: arquivos instalados e verificados. Ative Enable Plugin Loader no GoldHEN.");
+    int notice=bx_native_notify(rc||power_rc<0?"BX-MINE: a configuracao nao foi concluida. Consulte a mensagem do configurador.":"BX-MINE 0.2.3: arquivos instalados e verificados. Ative Enable Plugin Loader no GoldHEN.");
     ui_log("install-result-notification",notice);
 #endif
     if(rc)snprintf(text,sizeof(text),"BX-MINE Config - configuracao nao concluida\n\n%s\n\nBackup, se criado:\n%s",r.message,r.backup);
-    else snprintf(text,sizeof(text),"BX-MINE Config - configuracao concluida\n\n%s\n\nIPv4 do PS4: %s\nPonte: %s\n\nAtive Enable Plugin Loader no GoldHEN se ainda estiver desligado. Feche este app e abra Minecraft CUSA00265 / 03.43.\n\n%s",r.message,ip,enabled?"ATIVA (experimental)":"DESATIVADA (teste de carregamento)",enabled?"Entrada no servidor ainda depende do teste no console.":"Depois de 10 segundos, use Diagnostico neste app. Esperado no log: plugin-loaded-experimental e disabled.");
+    else if(power_rc<0)snprintf(text,sizeof(text),"BX-MINE Config - instalacao parcial\n\nPlugin instalado; Auto Power nao importado.\n%s\n\nA configuracao anterior do Auto Power foi preservada. Verifique o arquivo do pacote antes de repetir.",power.message);
+    else snprintf(text,sizeof(text),"BX-MINE Config - arquivos verificados\n\nIPv4: %s\nPonte: %s\nAuto Power: %s\n\nAtive Enable Plugin Loader no GoldHEN. Feche este app e abra Minecraft CUSA00265 / 03.43.\n\nA Falix pode exigir verificacao no navegador. Entrada no mundo ainda requer teste no PS4.\n\nBackup: %s",ip,enabled?"ATIVA (experimental)":"DESATIVADA (teste de carregamento)",power_rc==0?"ACESSO IMPORTADO DO PACOTE":"configuracao avulsa preservada",r.backup);
     dialog(text,"OK",NULL);
 }
 int main(void) {
@@ -144,8 +156,8 @@ int main(void) {
         ui_log("startup-failed",-1);printf("BX-MINE Config: inspect /data/bx-mine-config-startup.log\n");return 1;
     }
     for(;;){
-        int choice=menu_dialog("BX-MINE Config 0.2.2 - Auto Power\n\nInstala o plugin, detecta o IP local e configura o servidor BX-MINE na Falix. Preserva os outros plugins e faz backup antes de substituir arquivos.\n\nFeche Minecraft antes de continuar.\n\nA primeira instalacao usa a ponte desativada para verificar o carregamento. Jogar sem PSN/PS Plus ainda nao foi validado.","Instalar tudo","Mais opcoes");
-        if(choice==1){install(0);continue;}
+        int choice=menu_dialog("BX-MINE Config 0.2.3 - Auto Power\n\nInstala o plugin, detecta o IP e faz backup. Instalar tudo tambem importa o acesso incluido neste pacote, quando houver.\n\nFeche Minecraft. A ponte fica desativada para o primeiro teste. Ative Enable Plugin Loader no GoldHEN.\n\nA Falix pode exigir verificacao no navegador. Entrada no mundo sem PSN/PS Plus ainda nao foi validada.","Instalar tudo","Mais opcoes");
+        if(choice==1){install(0,1);continue;}
         if(choice==0){if(menu_dialog("Fechar o BX-MINE Config?","Continuar","Sair")==2)break;continue;}
         if(choice!=2)continue;
         choice=menu_dialog("Auto Power\n\nAtive uma vez em bx-mine-power.4rt949zpj8.workers.dev e coloque bx-mine-power.ini na raiz do pendrive.\n\nA chave Falix fica cifrada no servico; o console recebe somente acesso para pedir o inicio. A Falix desliga quando o mundo fica vazio.","Automacao","Ponte / backup");
@@ -158,10 +170,10 @@ int main(void) {
         }
         if(choice!=2)continue;
         choice=menu_dialog("BX-MINE Config - teste da ponte\n\nAtivar configura enabled=true e atualiza o IPv4 local. O aplicativo nao altera autenticacao do Minecraft nem inicia a hospedagem Falix.\n\nMantenha Minecraft fechado durante a configuracao.","Ativar ponte","Outras opcoes");
-        if(choice==1){install(1);continue;}
+        if(choice==1){install(1,0);continue;}
         if(choice!=2)continue;
         choice=menu_dialog("BX-MINE Config - manutencao\n\nDesativar reinstala a configuracao de teste com enabled=false, mantendo backup do estado anterior.","Desativar ponte","Backup / log");
-        if(choice==1){install(0);continue;}
+        if(choice==1){install(0,0);continue;}
         if(choice!=2)continue;
         choice=menu_dialog("BX-MINE Config - recuperacao\n\nRestaurar desfaz a ultima operacao deste aplicativo. Se os arquivos tiverem alteracoes externas, a restauracao sera interrompida para preserva-las.","Restaurar backup","Diagnostico");
         bx_result r;

@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Build and extract-verify BX-MINE Config. This script never contacts a PS4."""
 import hashlib
+import argparse
 import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import struct
 import subprocess
@@ -18,14 +20,35 @@ BUILD=ROOT/".release/config-pkg"
 IMAGE=BUILD/"image"
 OUTPUT=ROOT/"dist/downloads"
 CONTENT="IV0000-BXMC00001_00-BXMINECONFIG0001"
-NAME="BX-MINE-Config-v0.2.2.pkg"
+NAME="BX-MINE-Config-v0.2.3.pkg"
 LIBPKG="643477263b2644e0803e0f58b8726ea4e3f3b7d4"
+def load_power_config(path):
+    if path.stat().st_size>128:
+        raise ValueError("Invalid console activation file")
+    content=path.read_bytes().replace(b"\r\n",b"\n")
+    if not re.fullmatch(rb"enabled=true\ntoken=[a-f0-9]{64}\n",content):
+        raise ValueError("Expected only an enabled Auto Power console capability")
+    return content
+
+def stage_power_config(image,content):
+    image.mkdir(parents=True,exist_ok=True)
+    path=image/"bx-mine-power.ini"
+    path.unlink(missing_ok=True)
+    if content is not None:
+        path.write_bytes(content);path.chmod(0o600)
+
+def private_output(path):
+    if path is None or path.resolve().is_relative_to(ROOT):
+        raise ValueError("Private packages require an output directory outside the Git repository")
+    if os.environ.get("GITHUB_ACTIONS")=="true":
+        raise ValueError("Configured private packages are not published by GitHub Actions")
+    return path.resolve()
 def run(args,**kwargs):
     print("+"," ".join(map(str,args)),flush=True)
     return subprocess.run(list(map(str,args)),check=True,**kwargs)
 
 def sfo(file):
-    values={"APP_TYPE":1,"APP_VER":("01.03",8),"ATTRIBUTE":0,"CATEGORY":("gd",4),
+    values={"APP_TYPE":1,"APP_VER":("01.04",8),"ATTRIBUTE":0,"CATEGORY":("gd",4),
             "CONTENT_ID":(CONTENT,48),"DOWNLOAD_DATA_SIZE":0,"SYSTEM_VER":0,
             "TITLE":("BX-MINE Config",128),"TITLE_ID":("BXMC00001",12),"VERSION":("01.00",8)}
     keys=b"";data=b"";entries=b""
@@ -83,10 +106,23 @@ def pkgtool():
     return ["dotnet",destination/"PkgTool.Core.dll"]
 
 def main():
+    global BUILD,IMAGE,OUTPUT,NAME
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--power-config",type=Path,help="Private console activation INI; never a Falix API key")
+    parser.add_argument("--output-dir",type=Path)
+    args=parser.parse_args()
+    content=None
+    if args.power_config:
+        OUTPUT=private_output(args.output_dir)
+        content=load_power_config(args.power_config)
+        BUILD=ROOT/".release/config-pkg-private";IMAGE=BUILD/"image"
+        NAME=NAME.replace(".pkg","-configurado.pkg")
+    elif args.output_dir:OUTPUT=args.output_dir.resolve()
     run([sys.executable,ROOT/"scripts/build-ps4.py"])
     IMAGE.mkdir(parents=True,exist_ok=True);OUTPUT.mkdir(parents=True,exist_ok=True)
+    stage_power_config(IMAGE,content)
     payload=(ROOT/"plugin/build/bx-mine.prx").read_bytes()
-    (OUTPUT/"bx-mine-autopower-v0.2.2.prx").write_bytes(payload)
+    (OUTPUT/"bx-mine-autopower-v0.2.3.prx").write_bytes(payload)
     (BUILD/"payload.h").write_text("static const unsigned char bx_payload[]={"+",".join(str(x) for x in payload)+"};\n")
     cc=shutil.which("clang");found_ld=shutil.which("ld.lld")
     ld=[found_ld] if found_ld else [TOOLS/"zig-aarch64-macos-0.14.1/zig","ld.lld"]
@@ -151,11 +187,12 @@ def main():
         else:
             assert hashlib.sha256(source.read_bytes()).digest()==hashlib.sha256(target.read_bytes()).digest(),"Extracted file mismatch: "+relative
     final=OUTPUT/NAME;shutil.copyfile(built,final)
-    info={"name":NAME,"title_id":"BXMC00001","version":"0.2.2","size":final.stat().st_size,
+    info={"name":NAME,"title_id":"BXMC00001","version":"0.2.3","size":final.stat().st_size,
           "sha256":hashlib.sha256(final.read_bytes()).hexdigest(),"embedded_prx_sha256":hashlib.sha256(payload).hexdigest(),
           "package_validation":"passed; extracted files match the input image","hardware_tested":False,
           "first_install_bridge_enabled":False,"target":"Minecraft CUSA00265 / APP_VER 03.43",
-          "auto_power":"requires owner enrollment and USB INI import; idle shutdown managed by Falix",
+          "private_configuration":content is not None,
+          "auto_power":"included console capability; Instalar tudo imports it automatically" if content is not None else "requires owner enrollment and USB INI import; idle shutdown managed by Falix",
           "server":"167.235.93.185:24919","source_commit":os.environ.get("GITHUB_SHA","local"),
           "requires":"GoldHEN active; enable Plugin Loader manually if disabled"}
     (OUTPUT/"BX-MINE-Config-build.json").write_text(json.dumps(info,indent=2)+"\n")

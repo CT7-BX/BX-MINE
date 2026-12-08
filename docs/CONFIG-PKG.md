@@ -1,4 +1,4 @@
-# BX-MINE Config 0.2.2 — instalação pelo próprio PS4
+# BX-MINE Config 0.2.3 — instalação pelo próprio PS4
 
 Estado: aplicativo experimental. A compilação só publica o PKG após testes do
 instalador, validação interna do pacote e extração com comparação dos arquivos.
@@ -110,7 +110,7 @@ chamadas de inicialização, consulta do IP e instalação de arquivos. Ele não
 registra a chave Falix nem o token de automação. Caso ainda feche, preserve
 esse arquivo para identificar a última etapa concluída.
 
-## Correção 0.2.2: as duas opções fechavam o app
+## Correção 0.2.3: as duas opções fechavam o app
 
 O relato da 0.2.1 foi de retorno ao menu do PS4 sem código de erro, tanto em
 Instalar tudo quanto em Mais opções. O código anterior descartava uma resposta
@@ -127,7 +127,7 @@ do ciclo de diálogos no PS4; a causa exata no console depende do log.
 
 Ao concluir a instalação, o configurador solicita uma notificação nativa de
 arquivos instalados e verificados. O PRX desta versão também solicita uma
-notificação BX-MINE 0.2.2 quando o carregador chama plugin_load. Essas mensagens
+notificação BX-MINE 0.2.3 quando o carregador chama plugin_load. Essas mensagens
 não afirmam que o mundo esteja acessível. Notificações dependem da aceitação
 do sistema e das configurações do console.
 
@@ -136,4 +136,14 @@ fechado. Confirme o sucesso na mensagem do configurador antes de testar o jogo.
 Ative Enable Plugin Loader no GoldHEN e abra CUSA00265 / APP_VER 03.43. Se a
 notificação não aparecer, o carregador pode não ter injetado o PRX, ou o sistema
 pode não ter exibido a mensagem; consulte /data/bx-mine.log.
-O instalador e o plugin usam a mesma versão 0.2.2 nas mensagens e nos logs.
+O instalador e o plugin usam a mesma versão 0.2.3 nas mensagens e nos logs.
+
+## PKG privado com acesso incluido
+
+O construtor aceita --power-config e --output-dir para incluir somente o acesso
+revogavel do console, nunca a chave Falix. Instalar tudo importa esse arquivo
+com backup e verificacao; os controles da ponte preservam a ativacao existente.
+Pacotes genericos preservam a importacao por USB. A distribuicao publica nao
+inclui credenciais. O construtor impede o pacote privado em GitHub Actions e
+exige saida fora do repositorio; builds genericos removem qualquer INI antigo.
+Essa opcao nao remove verificacoes da Falix nem ativa o Plugin Loader global.

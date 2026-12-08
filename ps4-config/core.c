@@ -243,7 +243,7 @@ int bx_import_power(const char *root,const char *source,bx_result *r) {
     memset(r,0,sizeof(*r));blob original={0},input={0};char dest[PATHMAX],backup[PATHMAX],folder[PATHMAX],suffix[160],token[65];int enabled=0,rc=-1;
     if(dirs(root,1)||path(dest,root,"bx-mine-power.ini")||read_file(dest,&original)){error(r,"Sem acesso a configuracao de automacao.");goto done;}
     if(source){
-        if(read_file(source,&input)||!input.present||bx_power_parse((char *)input.p,input.n,token,&enabled)){error(r,"Arquivo USB ausente ou invalido. Baixe bx-mine-power.ini pelo site de automacao.");goto done;}
+        if(read_file(source,&input)||!input.present||bx_power_parse((char *)input.p,input.n,token,&enabled)){error(r,"Arquivo de ativacao ausente ou invalido. Baixe bx-mine-power.ini pelo site de automacao.");goto done;}
     }else{
         if(!original.present||bx_power_parse((char *)original.p,original.n,token,&enabled)){error(r,"Nao existe uma automacao valida para desativar.");goto done;}
         enabled=0;

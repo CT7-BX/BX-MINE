@@ -29,6 +29,8 @@ jobs:
         run: python3 -m unittest discover -s tests -p test_ps4_config.py -v
       - name: Install button regression tests
         run: python3 -m unittest discover -s tests -p test_config_ui.py -v
+      - name: Packaged activation tests
+        run: python3 -m unittest discover -s tests -p test_pkg_power_config.py -v
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: 24
@@ -47,13 +49,13 @@ jobs:
       - name: Save build
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: BX-MINE-Config-v0.2.2
+          name: BX-MINE-Config-v0.2.3
           path: |
-            dist/downloads/BX-MINE-Config-v0.2.2.pkg
+            dist/downloads/BX-MINE-Config-v0.2.3.pkg
             dist/downloads/BX-MINE-Config-build.json
             docs/CONFIG-PKG.md
             docs/AUTO-POWER.md
-            dist/downloads/bx-mine-autopower-v0.2.2.prx
+            dist/downloads/bx-mine-autopower-v0.2.3.prx
             .release/config-pkg/validation.txt
           if-no-files-found: error
   release:
@@ -64,7 +66,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
         with:
-          name: BX-MINE-Config-v0.2.2
+          name: BX-MINE-Config-v0.2.3
           path: output
       - name: Publish experimental package
         env:
@@ -72,10 +74,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
           BX_BUILD_SHA: ${{ github.sha }}
         run: |
-          tag="config-v0.2.2-${BX_BUILD_SHA:0:7}"
+          tag="config-v0.2.3-${BX_BUILD_SHA:0:7}"
           printf '%s\n' \
-            'Correcao experimental do fechamento sem erro ao escolher um botao.' \
-            'Preserva a resposta do botao mesmo se a limpeza do dialogo retornar erro; nao sai por respostas inesperadas.' \
+            'Suporte a PKG privado com o acesso do console incluido.' \
+            'Instalar tudo importa o acesso incluido com backup e verificacao, quando presente.' \
+            'Este release publico e generico e nao inclui credenciais; continua aceitando importacao por USB.' \
             'Log: /data/bx-mine-config-startup.log. Ainda requer teste real no PS4.' \
             '' \
             'Instale o PKG e abra BX-MINE Config com Minecraft fechado. Use Instalar tudo.' \
@@ -86,20 +89,20 @@ jobs:
             '' \
             'Build experimental: verificacoes de pacote e testes de arquivos nao substituem teste no PS4. Entrada no servidor ainda nao validada.' \
             > release-notes.txt
-          pkg=$(find output -name BX-MINE-Config-v0.2.2.pkg -type f -print -quit)
+          pkg=$(find output -name BX-MINE-Config-v0.2.3.pkg -type f -print -quit)
           manifest=$(find output -name BX-MINE-Config-build.json -type f -print -quit)
           guide=$(find output -name CONFIG-PKG.md -type f -print -quit)
           test -n "$pkg"
           test -n "$manifest"
           test -n "$guide"
           auto_guide=$(find output -name AUTO-POWER.md -type f -print -quit)
-          prx=$(find output -name bx-mine-autopower-v0.2.2.prx -type f -print -quit)
+          prx=$(find output -name bx-mine-autopower-v0.2.3.prx -type f -print -quit)
           test -n "$auto_guide"
           test -n "$prx"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" "$pkg" "$manifest" "$guide" "$auto_guide" "$prx" --clobber
           else
             gh release create "$tag" --target "$BX_BUILD_SHA" --prerelease \
-              --title 'BX-MINE Config 0.2.2 - leitura dos botoes e notificacao' \
+              --title 'BX-MINE Config 0.2.3 - configuracao do Auto Power' \
               --notes-file release-notes.txt "$pkg" "$manifest" "$guide" "$auto_guide" "$prx"
           fi

@@ -1,5 +1,6 @@
 """Host regression of the actual UI source with simulated PS4 API failures."""
 from pathlib import Path
+import os
 import subprocess
 import tempfile
 import unittest
@@ -16,5 +17,6 @@ class UIRegression(unittest.TestCase):
                             '-I',str(folder),str(ROOT/'tests/config_ui_regression.c'),
                             str(ROOT/'ps4-config/core.c'),str(ROOT/'plugin/source/power.c'),
                             '-o',str(app)],check=True)
-            subprocess.run([str(app)],check=True,timeout=15)
+            data=folder/'data';data.mkdir();(data/'GoldHEN').mkdir()
+            subprocess.run([str(app)],check=True,timeout=15,env={**os.environ,'BX_UI_TEST_ROOT':str(data)})
 if __name__=='__main__':unittest.main()
