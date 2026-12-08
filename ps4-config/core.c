@@ -122,7 +122,7 @@ static int merge_ini(const blob *old,blob *merged,bx_result *r) {
         merged->p=malloc(n+1);if(!merged->p)return error(r,"Sem memoria.");
         memcpy(merged->p,s,n);merged->p[n]=0;merged->n=n;merged->present=1;return 0;
     }
-    const char *nl=has_crlf?"\r\n":"\n";size_t z=strlen(nl);char added[160];int k;
+    const char *nl=has_crlf?"\r\n":"\n";char added[160];int k;
     int separator=insert>0&&s[insert-1]!='\n'&&s[insert-1]!='\r';
     if(count)k=snprintf(added,sizeof(added),"%s%s%s",separator?nl:"",entry,nl);
     else k=snprintf(added,sizeof(added),"%s%s[CUSA00265]%s%s%s",separator?nl:"",nl,nl,entry,nl);
@@ -231,5 +231,6 @@ int bx_diagnose(const char *root,const unsigned char *prx,size_t size,bx_result 
     const char *tail=log.present?(char *)log.p+(log.n>1000?log.n-1000:0):"Sem log do plugin. Abra o Minecraft com Plugin Loader ativado.";
     snprintf(r->message,sizeof(r->message),"%s\n%s\nServidor configurado: 167.235.93.185:24919\n\n%.1000s\n\nEste diagnostico nao comprova entrada no servidor.",binary,enabled,tail);rc=0;
 done:
-    for(int i=0;i<3;i++)release(&files[i]);release(&log);return rc;
+    for(int i=0;i<3;i++){ release(&files[i]); }
+    release(&log);return rc;
 }
