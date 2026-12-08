@@ -1,0 +1,78 @@
+name: BX-MINE Config PKG
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ps4-config/**'
+      - 'scripts/build-config-pkg.py'
+      - 'tests/test_ps4_config.py'
+      - '.github/workflows/config-pkg.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: config-pkg
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Native installer tests
+        run: python3 -m unittest discover -s tests -p test_ps4_config.py -v
+      - name: Install LLVM
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y clang lld
+      - name: Build and verify package
+        run: python3 scripts/build-config-pkg.py
+      - name: Save build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: BX-MINE-Config-v0.1.0
+          path: |
+            dist/downloads/BX-MINE-Config-v0.1.0.pkg
+            dist/downloads/BX-MINE-Config-build.json
+            docs/CONFIG-PKG.md
+            .release/config-pkg/validation.txt
+          if-no-files-found: error
+  release:
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: BX-MINE-Config-v0.1.0
+          path: output
+      - name: Publish experimental package
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BX_BUILD_SHA: ${{ github.sha }}
+        run: |
+          tag="config-v0.1.0-${BX_BUILD_SHA:0:7}"
+          printf '%s\n' \
+            'Configurador local para PS4 com GoldHEN.' \
+            '' \
+            'Instale o PKG e abra BX-MINE Config com Minecraft fechado. Use Instalar tudo.' \
+            'Backup e leitura de confirmacao incluidos. A ponte fica desativada no primeiro teste.' \
+            'Ative Enable Plugin Loader manualmente se estiver desligado.' \
+            '' \
+            'Build experimental: verificacoes de pacote e testes de arquivos nao substituem teste no PS4. Entrada no servidor ainda nao validada.' \
+            > release-notes.txt
+          pkg=$(find output -name BX-MINE-Config-v0.1.0.pkg -type f -print -quit)
+          manifest=$(find output -name BX-MINE-Config-build.json -type f -print -quit)
+          guide=$(find output -name CONFIG-PKG.md -type f -print -quit)
+          test -n "$pkg"
+          test -n "$manifest"
+          test -n "$guide"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$pkg" "$manifest" "$guide" --clobber
+          else
+            gh release create "$tag" --target "$BX_BUILD_SHA" --prerelease \
+              --title 'BX-MINE Config 0.1.0 - teste PS4' \
+              --notes-file release-notes.txt "$pkg" "$manifest" "$guide"
+          fi
