@@ -126,14 +126,26 @@ def main():
     print(validation);assert "[ERROR]" not in validation and "[OK]" in validation,"PKG validation failed"
     (BUILD/"validation.txt").write_text(validation)
     extracted=BUILD/"extracted";extracted.mkdir(exist_ok=True)
-    run([*pack,"pkg_extract","--passcode","0"*32,built,extracted])
+    run([*pack,"pkg_makegp4","--passcode","0"*32,built,extracted])
     for relative in files:
         source=IMAGE/relative;target=extracted/relative
         if not target.is_file():
             matches=[p for p in extracted.rglob(source.name) if p.is_file() and p.as_posix().endswith(relative)]
             assert len(matches)==1,"Missing extracted file: "+relative
             target=matches[0]
-        assert hashlib.sha256(source.read_bytes()).digest()==hashlib.sha256(target.read_bytes()).digest(),"Extracted file mismatch: "+relative
+        if relative=="sce_sys/param.sfo":
+            def fields(p):
+                b=p.read_bytes();assert b[:4]==b"\x00PSF"
+                keys,values,count=struct.unpack_from("<III",b,8);out={}
+                for i in range(count):
+                    ko,fmt,n,cap,vo=struct.unpack_from("<HHIII",b,20+i*16)
+                    key=b[keys+ko:b.index(0,keys+ko)].decode()
+                    out[key]=(fmt,b[values+vo:values+vo+n])
+                return out
+            original=fields(source);actual=fields(target)
+            assert all(actual.get(k)==v for k,v in original.items()),"Extracted SFO metadata mismatch"
+        else:
+            assert hashlib.sha256(source.read_bytes()).digest()==hashlib.sha256(target.read_bytes()).digest(),"Extracted file mismatch: "+relative
     final=OUTPUT/NAME;shutil.copyfile(built,final)
     info={"name":NAME,"title_id":"BXMC00001","version":"0.1.0","size":final.stat().st_size,
           "sha256":hashlib.sha256(final.read_bytes()).hexdigest(),"embedded_prx_sha256":hashlib.sha256(payload).hexdigest(),

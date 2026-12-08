@@ -28,7 +28,8 @@ no mundo são etapas diferentes: entrar sem PSN/PS Plus ainda não foi validado.
 - Gera /data/bx-mine.ini para 167.235.93.185:24919.
 - Adiciona a entrada do plugin em [CUSA00265], preservando os demais bytes do
   plugins.ini, incluindo BOM e finais CRLF.
-- Faz backup verificado antes de substituir os três arquivos.
+- Faz backup verificado antes de substituir os três arquivos, com CRC32 para
+  detectar corrupção antes de restaurar.
 - Grava cada arquivo por temporário + rename e confirma o conteúdo por releitura.
 - Interrompe a operação se detectar seções duplicadas, caminhos simbólicos nas
   pastas gerenciadas ou arquivo de formato inesperado.

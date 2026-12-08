@@ -83,6 +83,21 @@ class ConfigTest(unittest.TestCase):
                 self.assertEqual(binary.read_bytes(),b"previous PRX")
                 self.assertEqual(config.read_bytes(),b"previous config")
                 shutil.rmtree(self.root/"bx-mine-config")
+    def test_corrupted_backup_is_rejected_before_restore(self):
+        rc,r=self.install();self.assertEqual(rc,0)
+        (Path(r.backup.decode())/"before-2.bin").write_bytes(b"damaged")
+        ini=(self.root/"GoldHEN/plugins.ini").read_bytes()
+        rc,r=self.restore();self.assertNotEqual(rc,0);self.assertIn(b"corrompido",r.message)
+        self.assertEqual((self.root/"GoldHEN/plugins.ini").read_bytes(),ini)
+    def test_failed_first_install_removes_new_files(self):
+        for failure in (6,7,8):
+            with self.subTest(write_number=failure):
+                self.lib.bx_test_fail_at(failure)
+                self.assertNotEqual(self.install()[0],0)
+                self.assertEqual((self.root/"GoldHEN/plugins.ini").read_bytes(),self.original)
+                self.assertFalse((self.root/"GoldHEN/plugins/bx-mine.prx").exists())
+                self.assertFalse((self.root/"bx-mine.ini").exists())
+                shutil.rmtree(self.root/"bx-mine-config")
     def test_first_install_with_no_ini_and_missing_backup(self):
         (self.root/"GoldHEN/plugins.ini").unlink()
         self.assertNotEqual(self.restore()[0],0)

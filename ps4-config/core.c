@@ -41,6 +41,14 @@ static int read_file(const char *name,blob *b) {
     if(n!=b->n||extra!=EOF||bad||closed){release(b);errno=EIO;return -1;}
     b->p[b->n]=0;b->present=1;return 0;
 }
+static uint32_t checksum(const blob *b) {
+    uint32_t c=0xffffffffu;
+    for(size_t i=0;i<b->n;i++){
+        c^=b->p[i];
+        for(int j=0;j<8;j++)c=(c>>1)^((0u-(c&1u))&0xedb88320u);
+    }
+    return ~c;
+}
 static int equal(const blob *a,const blob *b) {
     return a->present==b->present&&(!a->present||(a->n==b->n&&!memcmp(a->p,b->p,a->n)));
 }
@@ -161,9 +169,13 @@ static int apply(const char *root,const blob old[3],const blob next[3],bx_result
         snprintf(name,sizeof(name),"after-%d.bin",i);
         if(next[i].present&&(path(p,folder,name)||write_file(p,&next[i])))return error(r,"Falha ao preparar recuperacao. Nenhum arquivo instalado foi substituido.");
     }
-    char manifest[14]="BXMC1\n000000\n";
+    char manifest[68]="BXMC2\n000000\n";
     for(int i=0;i<3;i++){manifest[6+i]=old[i].present?'1':'0';manifest[9+i]=next[i].present?'1':'0';}
-    blob m=view(manifest,13);
+    for(int i=0;i<6;i++){
+        const blob *item=i<3?&old[i]:&next[i-3];
+        snprintf(manifest+13+i*9,10,"%08x\n",checksum(item));
+    }
+    blob m=view(manifest,67);
     if(path(p,folder,"state")||write_file(p,&m))return error(r,"Falha ao salvar o estado do backup.");
     m=view(token,strlen(token));
     if(path(p,root,"bx-mine-config/latest")||write_file(p,&m))return error(r,"Falha ao registrar o backup. Nenhum arquivo instalado foi substituido.");
@@ -204,13 +216,18 @@ int bx_restore(const char *root,bx_result *r) {
     if(path(p,root,"bx-mine-config/latest")||read_file(p,&latest)||!latest.present||!latest.n||latest.n>=96){error(r,"Backup mais recente nao encontrado.");goto done;}
     for(size_t i=0;i<latest.n;i++)if((latest.p[i]<'0'||latest.p[i]>'9')&&latest.p[i]!='-'){error(r,"Referencia de backup invalida.");goto done;}
     snprintf(suffix,sizeof(suffix),"bx-mine-config/backups/%s",(char *)latest.p);
-    if(path(folder,root,suffix)||directory(folder,0)||path(p,folder,"state")||read_file(p,&state)||!state.present||state.n!=13||memcmp(state.p,"BXMC1\n",6)||state.p[12]!='\n'){error(r,"Estado do backup invalido.");goto done;}
+    if(path(folder,root,suffix)||directory(folder,0)||path(p,folder,"state")||read_file(p,&state)||!state.present||state.n!=67||memcmp(state.p,"BXMC2\n",6)||state.p[12]!='\n'){error(r,"Estado do backup invalido.");goto done;}
     for(int i=0;i<6;i++)if(state.p[6+i]!='0'&&state.p[6+i]!='1'){error(r,"Estado do backup invalido.");goto done;}
     for(int i=0;i<3;i++){
         snprintf(suffix,sizeof(suffix),"before-%d.bin",i);
         if(state.p[6+i]=='1'&&(path(p,folder,suffix)||read_file(p,&before[i])||!before[i].present)){error(r,"Backup anterior ausente ou ilegivel.");goto done;}
         snprintf(suffix,sizeof(suffix),"after-%d.bin",i);
         if(state.p[9+i]=='1'&&(path(p,folder,suffix)||read_file(p,&after[i])||!after[i].present)){error(r,"Registro da instalacao ausente ou ilegivel.");goto done;}
+    }
+    for(int i=0;i<6;i++){
+        const blob *item=i<3?&before[i]:&after[i-3];char expected[10];
+        snprintf(expected,sizeof(expected),"%08x\n",checksum(item));
+        if(memcmp(state.p+13+i*9,expected,9)){error(r,"Backup corrompido. Nenhum arquivo foi substituido.");goto done;}
     }
     if(originals(root,current,r))goto done;
     for(int i=0;i<3;i++)if(!equal(&current[i],&before[i])&&!equal(&current[i],&after[i])){
