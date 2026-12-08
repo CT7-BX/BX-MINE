@@ -5,18 +5,23 @@
 #ifdef BX_PS4
 #include "power.h"
 #include <orbis/libkernel.h>
+#include "notify.h"
 #define PUBLIC __attribute__((visibility("default")))
 #define HIDDEN __attribute__((weak,visibility("hidden")))
 PUBLIC const char *g_pluginName="BX-MINE Bridge";
 PUBLIC const char *g_pluginDesc="Experimental LAN bridge for CUSA00265 03.43; no PSN patches";
 PUBLIC const char *g_pluginAuth="BX";
-PUBLIC uint32_t g_pluginVersion=0x00000002;
+PUBLIC uint32_t g_pluginVersion=0x00000003;
 static atomic_int running=0;
 static OrbisPthread worker;
 static int started=0;
 static void log_event(const char *message) {
     FILE *f=fopen("/data/bx-mine.log","a");
-    if(f){fprintf(f,"BX-MINE 0.2: %s\n",message);fclose(f);}
+    if(f){fprintf(f,"BX-MINE 0.2.2: %s\n",message);fclose(f);}
+}
+static void notify_event(const char *message) {
+    int rc=bx_native_notify(message);
+    log_event(rc<0?"notification-not-confirmed":"notification-requested");
 }
 /* Check actual installed title/update instead of trusting plugins.ini alone. */
 static unsigned le16(const unsigned char *p){return p[0]|((unsigned)p[1]<<8);}
@@ -51,10 +56,11 @@ static void *run_bridge(void *unused) {
 PUBLIC int32_t plugin_load(int32_t argc,const char *argv[]) {
     (void)argc;(void)argv;
     if(started)return 0;
-    if(!expected_game()){log_event("title-or-update-mismatch");return 0;}
+    if(!expected_game()){log_event("title-or-update-mismatch");notify_event("BX-MINE: titulo/update diferente de CUSA00265 / 03.43. Ponte nao iniciada.");return 0;}
     atomic_store(&running,1);
-    if(scePthreadCreate(&worker,NULL,run_bridge,NULL,"bxmine")!=0){atomic_store(&running,0);log_event("thread-failed");return 0;}
-    started=1;log_event("plugin-loaded-experimental");return 0;
+    if(scePthreadCreate(&worker,NULL,run_bridge,NULL,"bxmine")!=0){atomic_store(&running,0);log_event("thread-failed");notify_event("BX-MINE: falha ao iniciar o plugin. Consulte /data/bx-mine.log.");return 0;}
+    started=1;log_event("plugin-loaded-experimental");
+    notify_event("BX-MINE 0.2.2: plugin carregado. Isso ainda nao confirma entrada no servidor.");return 0;
 }
 PUBLIC int32_t plugin_unload(int32_t argc,const char *argv[]) {
     (void)argc;(void)argv;atomic_store(&running,0);

@@ -16,6 +16,7 @@
 #include <orbis/Net.h>
 #include <orbis/UserService.h>
 #include <orbis/SystemService.h>
+#include "../plugin/source/notify.h"
 #endif
 #include "core.h"
 #include "payload.h"
@@ -24,10 +25,25 @@
 #define BX_CONFIG_LOG_PATH "/data/bx-mine-config-startup.log"
 #endif
 static int32_t dialog_user=0;
+static int32_t last_dialog_api=-1,last_dialog_code=-1,last_dialog_button=-1;
 static void ui_log(const char *event,int32_t rc) {
-    char line[256];int n=snprintf(line,sizeof(line),"BX-MINE Config 0.2.1: %s rc=0x%08x\n",event,(unsigned)rc);
+    char line[256];int n=snprintf(line,sizeof(line),"BX-MINE Config 0.2.2: %s rc=0x%08x\n",event,(unsigned)rc);
     int fd=open(BX_CONFIG_LOG_PATH,O_WRONLY|O_CREAT|O_APPEND,0644);
     if(fd>=0){if(n>0&&(size_t)n<sizeof(line)){ssize_t ignored=write(fd,line,(size_t)n);(void)ignored;fsync(fd);}close(fd);}
+}
+static void menu_error(void) {
+    static int reported=0;
+    ui_log("menu-read-error-staying-open",-1);
+    if(!reported){
+        reported=1;
+#ifndef BX_CONFIG_UI_TEST
+        char notice[256];
+        snprintf(notice,sizeof(notice),"BX-MINE: erro no menu. API=%08x resultado=%08x botao=%d. O app continua aberto.",(unsigned)last_dialog_api,(unsigned)last_dialog_code,(int)last_dialog_button);
+        int rc=bx_native_notify(notice);
+        ui_log("menu-error-notification",rc);
+#endif
+    }
+    sceKernelUsleep(1000000);
 }
 static int load_internal(enum OrbisSysModuleInternal module,const char *label) {
     ui_log(label,0);
@@ -50,6 +66,7 @@ static int init_ui(void) {
 }
 /* Load each library before its first call; no firmware offsets or kernel patches. */
 static int dialog(const char *text,const char *first,const char *second) {
+    last_dialog_api=last_dialog_code=last_dialog_button=-1;
     OrbisMsgDialogParam param;OrbisMsgDialogUserMessageParam user;
     OrbisMsgDialogButtonsParam buttons;
     union {OrbisMsgDialogResult value;unsigned char space[256];} result;
@@ -63,22 +80,38 @@ static int dialog(const char *text,const char *first,const char *second) {
     param.userId=dialog_user;user.msg=bounded;
     if(second){user.buttonType=ORBIS_MSG_DIALOG_BUTTON_TYPE_2BUTTONS;buttons.msg1=first;buttons.msg2=second;user.buttonsParam=&buttons;}
     else user.buttonType=ORBIS_MSG_DIALOG_BUTTON_TYPE_OK;
-    int rc=sceMsgDialogInitialize();ui_log("dialog-initialize",rc);if(rc<0)return -1;
+    int rc=sceMsgDialogInitialize();last_dialog_api=rc;ui_log("dialog-initialize",rc);if(rc<0)return -1;
     rc=sceMsgDialogOpen(&param);
+    last_dialog_api=rc;
     ui_log("dialog-open",rc);if(rc<0){sceMsgDialogTerminate();return -1;}
     for(;;){
         OrbisCommonDialogStatus status=sceMsgDialogUpdateStatus();
         if(status==ORBIS_COMMON_DIALOG_STATUS_FINISHED)break;
-        if(status==ORBIS_COMMON_DIALOG_STATUS_NONE){sceMsgDialogTerminate();return -1;}
+        if(status==ORBIS_COMMON_DIALOG_STATUS_NONE){ui_log("dialog-status-none",status);sceMsgDialogTerminate();return -1;}
         sceKernelUsleep(16000);
     }
     rc=sceMsgDialogGetResult(&result.value);ui_log("dialog-get-result",rc);
+    last_dialog_api=rc;last_dialog_code=result.value.result;last_dialog_button=result.value.buttonId;
+    /* Capture the answer before cleanup. FINISHED dialogs can already be
+       closed, so cleanup errors must never erase a valid user selection. */
+    ui_log("dialog-result-mode",result.value.mode);
+    ui_log("dialog-result-code",result.value.result);
+    ui_log("dialog-result-button",result.value.buttonId);
+    int selected=-1;
+    if(rc>=0){
+        if(result.value.result==ORBIS_COMMON_DIALOG_RESULT_USER_CANCELED)selected=0;
+        else if(result.value.result!=ORBIS_COMMON_DIALOG_RESULT_OK)ui_log("dialog-result-error",result.value.result);
+        else if(result.value.buttonId==1||result.value.buttonId==2)selected=(int)result.value.buttonId;
+        else ui_log("dialog-result-invalid",result.value.buttonId);
+    }
     int close_rc=sceMsgDialogClose();ui_log("dialog-close",close_rc);
     int term_rc=sceMsgDialogTerminate();ui_log("dialog-terminate",term_rc);
-    if(rc<0||close_rc<0||term_rc<0)return -1;
-    if(result.value.result!=ORBIS_COMMON_DIALOG_RESULT_OK)return 0;
-    if(result.value.buttonId!=1&&result.value.buttonId!=2){ui_log("dialog-result-invalid",result.value.buttonId);return -1;}
-    ui_log("dialog-choice",result.value.buttonId);return (int)result.value.buttonId;
+    ui_log("dialog-choice",selected);return selected;
+}
+static int menu_dialog(const char *text,const char *first,const char *second) {
+    int result=dialog(text,first,second);
+    if(result<0)menu_error();
+    return result;
 }
 static int local_ip(char ip[16]) {
     ui_log("local-ip-begin",0);
@@ -98,6 +131,10 @@ static void install(int enabled) {
     if(local_ip(ip)){dialog("Nao foi possivel detectar o IPv4 do PS4. Conecte o console a rede local e abra novamente.","OK",NULL);return;}
     ui_log("install-files-begin",0);
     int rc=bx_install("/data",bx_payload,sizeof(bx_payload),ip,enabled,&r);ui_log("install-files-result",rc);
+#ifndef BX_CONFIG_UI_TEST
+    int notice=bx_native_notify(rc?"BX-MINE: a configuracao nao foi concluida. Consulte a mensagem do configurador.":"BX-MINE 0.2.2: arquivos instalados e verificados. Ative Enable Plugin Loader no GoldHEN.");
+    ui_log("install-result-notification",notice);
+#endif
     if(rc)snprintf(text,sizeof(text),"BX-MINE Config - configuracao nao concluida\n\n%s\n\nBackup, se criado:\n%s",r.message,r.backup);
     else snprintf(text,sizeof(text),"BX-MINE Config - configuracao concluida\n\n%s\n\nIPv4 do PS4: %s\nPonte: %s\n\nAtive Enable Plugin Loader no GoldHEN se ainda estiver desligado. Feche este app e abra Minecraft CUSA00265 / 03.43.\n\n%s",r.message,ip,enabled?"ATIVA (experimental)":"DESATIVADA (teste de carregamento)",enabled?"Entrada no servidor ainda depende do teste no console.":"Depois de 10 segundos, use Diagnostico neste app. Esperado no log: plugin-loaded-experimental e disabled.");
     dialog(text,"OK",NULL);
@@ -107,30 +144,31 @@ int main(void) {
         ui_log("startup-failed",-1);printf("BX-MINE Config: inspect /data/bx-mine-config-startup.log\n");return 1;
     }
     for(;;){
-        int choice=dialog("BX-MINE Config 0.2.1 - Auto Power\n\nInstala o plugin, detecta o IP local e configura o servidor BX-MINE na Falix. Preserva os outros plugins e faz backup antes de substituir arquivos.\n\nFeche Minecraft antes de continuar.\n\nA primeira instalacao usa a ponte desativada para verificar o carregamento. Jogar sem PSN/PS Plus ainda nao foi validado.","Instalar tudo","Mais opcoes");
+        int choice=menu_dialog("BX-MINE Config 0.2.2 - Auto Power\n\nInstala o plugin, detecta o IP local e configura o servidor BX-MINE na Falix. Preserva os outros plugins e faz backup antes de substituir arquivos.\n\nFeche Minecraft antes de continuar.\n\nA primeira instalacao usa a ponte desativada para verificar o carregamento. Jogar sem PSN/PS Plus ainda nao foi validado.","Instalar tudo","Mais opcoes");
         if(choice==1){install(0);continue;}
-        if(choice!=2)break;
-        choice=dialog("Auto Power\n\nAtive uma vez em bx-mine-power.4rt949zpj8.workers.dev e coloque bx-mine-power.ini na raiz do pendrive.\n\nA chave Falix fica cifrada no servico; o console recebe somente acesso para pedir o inicio. A Falix desliga quando o mundo fica vazio.","Automacao","Ponte / backup");
+        if(choice==0){if(menu_dialog("Fechar o BX-MINE Config?","Continuar","Sair")==2)break;continue;}
+        if(choice!=2)continue;
+        choice=menu_dialog("Auto Power\n\nAtive uma vez em bx-mine-power.4rt949zpj8.workers.dev e coloque bx-mine-power.ini na raiz do pendrive.\n\nA chave Falix fica cifrada no servico; o console recebe somente acesso para pedir o inicio. A Falix desliga quando o mundo fica vazio.","Automacao","Ponte / backup");
         if(choice==1){
-            int option=dialog("Auto Power - mantenha Minecraft fechado.\n\nImportar USB procura bx-mine-power.ini na raiz do USB0 ou USB1. Desativar preserva o acesso local e deixa de enviar pedidos. Revogue os acessos pelo site se quiser invalida-los.","Importar USB","Desativar");
+            int option=menu_dialog("Auto Power - mantenha Minecraft fechado.\n\nImportar USB procura bx-mine-power.ini na raiz do USB0 ou USB1. Desativar preserva o acesso local e deixa de enviar pedidos. Revogue os acessos pelo site se quiser invalida-los.","Importar USB","Desativar");
             bx_result power;
             if(option==1){const char *usb=access("/mnt/usb0/bx-mine-power.ini",F_OK)==0?"/mnt/usb0/bx-mine-power.ini":"/mnt/usb1/bx-mine-power.ini";bx_import_power("/data",usb,&power);dialog(power.message,"OK",NULL);}
             else if(option==2){bx_import_power("/data",NULL,&power);dialog(power.message,"OK",NULL);}
             continue;
         }
-        if(choice!=2)break;
-        choice=dialog("BX-MINE Config - teste da ponte\n\nAtivar configura enabled=true e atualiza o IPv4 local. O aplicativo nao altera autenticacao do Minecraft nem inicia a hospedagem Falix.\n\nMantenha Minecraft fechado durante a configuracao.","Ativar ponte","Outras opcoes");
+        if(choice!=2)continue;
+        choice=menu_dialog("BX-MINE Config - teste da ponte\n\nAtivar configura enabled=true e atualiza o IPv4 local. O aplicativo nao altera autenticacao do Minecraft nem inicia a hospedagem Falix.\n\nMantenha Minecraft fechado durante a configuracao.","Ativar ponte","Outras opcoes");
         if(choice==1){install(1);continue;}
-        if(choice!=2)break;
-        choice=dialog("BX-MINE Config - manutencao\n\nDesativar reinstala a configuracao de teste com enabled=false, mantendo backup do estado anterior.","Desativar ponte","Backup / log");
+        if(choice!=2)continue;
+        choice=menu_dialog("BX-MINE Config - manutencao\n\nDesativar reinstala a configuracao de teste com enabled=false, mantendo backup do estado anterior.","Desativar ponte","Backup / log");
         if(choice==1){install(0);continue;}
-        if(choice!=2)break;
-        choice=dialog("BX-MINE Config - recuperacao\n\nRestaurar desfaz a ultima operacao deste aplicativo. Se os arquivos tiverem alteracoes externas, a restauracao sera interrompida para preserva-las.","Restaurar backup","Diagnostico");
+        if(choice!=2)continue;
+        choice=menu_dialog("BX-MINE Config - recuperacao\n\nRestaurar desfaz a ultima operacao deste aplicativo. Se os arquivos tiverem alteracoes externas, a restauracao sera interrompida para preserva-las.","Restaurar backup","Diagnostico");
         bx_result r;
         if(choice==1){bx_restore("/data",&r);dialog(r.message,"OK",NULL);}
         else if(choice==2){bx_diagnose("/data",bx_payload,sizeof(bx_payload),&r);dialog(r.message,"OK",NULL);}
-        else break;
-        if(dialog("Voltar ao menu do BX-MINE Config?","Voltar","Sair")!=1)break;
+        else continue;
+        if(menu_dialog("Voltar ao menu do BX-MINE Config?","Voltar","Sair")==2)break;
     }
     ui_log("exit-requested",0);
     int32_t exit_rc=sceSystemServiceLoadExec("exit",NULL);ui_log("exit-returned",exit_rc);

@@ -8,6 +8,9 @@
 static int system_loaded,user_loaded,common_loaded,message_loaded,net_loaded,netctl_loaded,common_initialized;
 static int dialog_open,dialog_closed,result_read;
 static int net_calls,netctl_calls,info_calls,fail_netctl,fail_info,result_error,result_cancel,button=1;
+static int close_error,terminate_error,scrub_result,exit_calls;
+static OrbisMsgDialogResult *last_result;
+static const int (*answers)[2];static size_t answer_count,answer_index;
 static char last_message[512];
 uint32_t sceSysmoduleLoadModuleInternal(enum OrbisSysModuleInternal id){
  switch(id){
@@ -36,10 +39,12 @@ int32_t sceMsgDialogGetResult(OrbisMsgDialogResult *r){
  assert(dialog_open&&!dialog_closed);result_read=1;
  /* An oversized foreign write must remain inside the caller's guarded buffer. */
  memset(r,0,128);r->mode=1;r->result=result_cancel?1:0;r->buttonId=button;
+ if(answers){assert(answer_index<answer_count);r->result=answers[answer_index][0];r->buttonId=answers[answer_index][1];answer_index++;}
+ last_result=r;
  return result_error?-1:0;
 }
-int32_t sceMsgDialogClose(void){assert(dialog_open&&result_read);dialog_closed=1;dialog_open=0;return 0;}
-int32_t sceMsgDialogTerminate(void){assert(dialog_closed&&!dialog_open);return 0;}
+int32_t sceMsgDialogClose(void){assert(dialog_open&&result_read);dialog_closed=1;dialog_open=0;if(scrub_result)memset(last_result,0,128);return close_error?-1:0;}
+int32_t sceMsgDialogTerminate(void){assert(dialog_closed&&!dialog_open);return terminate_error?-1:0;}
 int32_t sceKernelUsleep(uint32_t n){(void)n;return 0;}
 int32_t sceNetInit(void){assert(net_loaded);net_calls++;return 0;}
 int32_t sceNetCtlInit(void){assert(net_loaded&&netctl_loaded);netctl_calls++;return 0;}
@@ -48,11 +53,18 @@ int32_t sceNetCtlGetInfo(int32_t type,OrbisNetCtlInfo *p){
  if(fail_info)return -1;
  strcpy(p->ip_address,"192.168.1.7");return 0;
 }
-int32_t sceSystemServiceLoadExec(const char *p,const char *args[]){assert(system_loaded);assert(!strcmp(p,"exit")&&!args);return 0;}
+int32_t sceSystemServiceLoadExec(const char *p,const char *args[]){assert(system_loaded);assert(!strcmp(p,"exit")&&!args);if(answers)assert(answer_index==answer_count);exit_calls++;return 0;}
 int main(void){
  assert(init_ui()==0);
  assert(dialog("Start","Install","Other")==1);
  button=2;assert(dialog("More","One","Two")==2);
+ /* A FINISHED dialog may report already-closed/already-terminated during
+    cleanup. Both choices must survive, even if cleanup clears the result. */
+ close_error=1;scrub_result=1;button=1;
+ assert(dialog("Install despite closed state","Install","More")==1);
+ terminate_error=1;button=2;
+ assert(dialog("More despite terminated state","Install","More")==2);
+ close_error=terminate_error=scrub_result=0;
  char long_message[1024];memset(long_message,'a',sizeof(long_message)-1);long_message[1023]=0;
  assert(dialog(long_message,"OK",NULL)==2);assert(strlen(last_message)==511);
  result_error=1;assert(dialog("Read error","Install","Other")==-1);result_error=0;
@@ -62,5 +74,10 @@ int main(void){
  net_calls=netctl_calls=info_calls=0;net_loaded=netctl_loaded=0;fail_netctl=1;
  assert(local_ip(ip)<0);assert(net_calls==0&&netctl_calls==0&&info_calls==0);
  fail_netctl=0;fail_info=1;assert(local_ip(ip)<0);assert(info_calls==1);
+ /* Exercise the real outer menu: an invalid result and submenu cancellation
+    must return to the menu, and only an explicit Exit may close the app. */
+ const int flow[][2]={{0,17},{0,2},{1,0},{1,0},{0,1},{1,0},{0,2}};
+ fail_info=0;answers=flow;answer_count=sizeof(flow)/sizeof(flow[0]);answer_index=0;
+ assert(bx_config_native_entry()==0);assert(answer_index==answer_count&&exit_calls==1);answers=NULL;
  puts("Config UI regression checks passed: module loading, signed failures, dialog lifecycle, bounded messages and result validation.");return 0;
 }

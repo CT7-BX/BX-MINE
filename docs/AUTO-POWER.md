@@ -1,4 +1,4 @@
-# BX-MINE Auto Power — 0.2.0 experimental
+# BX-MINE Auto Power — 0.2.2 experimental
 
 O plugin solicita o início do servidor BX-MINE na Falix ao abrir Minecraft.
 O desligamento quando vazio fica a cargo da política nativa da Falix. Não existe
@@ -11,7 +11,7 @@ serviço. Estar no menu de Minecraft não conta como estar conectado ao mundo.
 2. Informe uma chave Falix com servers:read e servers:power. Gere um acesso.
    A chave da host será guardada cifrada no serviço; ela não vai para o console.
 3. Coloque o arquivo bx-mine-power.ini na raiz de um pendrive.
-4. Instale o PKG BX-MINE Config 0.2.0 e abra com Minecraft fechado.
+4. Instale o PKG BX-MINE Config 0.2.2 e abra com Minecraft fechado.
 5. Use Mais opções → Automação → Importar USB.
 6. Use Instalar tudo para instalar o PRX desta versão. A configuração da ponte
    permanece desativada no primeiro teste, mas o Auto Power funciona de forma

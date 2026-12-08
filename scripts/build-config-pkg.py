@@ -18,14 +18,14 @@ BUILD=ROOT/".release/config-pkg"
 IMAGE=BUILD/"image"
 OUTPUT=ROOT/"dist/downloads"
 CONTENT="IV0000-BXMC00001_00-BXMINECONFIG0001"
-NAME="BX-MINE-Config-v0.2.1.pkg"
+NAME="BX-MINE-Config-v0.2.2.pkg"
 LIBPKG="643477263b2644e0803e0f58b8726ea4e3f3b7d4"
 def run(args,**kwargs):
     print("+"," ".join(map(str,args)),flush=True)
     return subprocess.run(list(map(str,args)),check=True,**kwargs)
 
 def sfo(file):
-    values={"APP_TYPE":1,"APP_VER":("01.02",8),"ATTRIBUTE":0,"CATEGORY":("gd",4),
+    values={"APP_TYPE":1,"APP_VER":("01.03",8),"ATTRIBUTE":0,"CATEGORY":("gd",4),
             "CONTENT_ID":(CONTENT,48),"DOWNLOAD_DATA_SIZE":0,"SYSTEM_VER":0,
             "TITLE":("BX-MINE Config",128),"TITLE_ID":("BXMC00001",12),"VERSION":("01.00",8)}
     keys=b"";data=b"";entries=b""
@@ -86,7 +86,7 @@ def main():
     run([sys.executable,ROOT/"scripts/build-ps4.py"])
     IMAGE.mkdir(parents=True,exist_ok=True);OUTPUT.mkdir(parents=True,exist_ok=True)
     payload=(ROOT/"plugin/build/bx-mine.prx").read_bytes()
-    (OUTPUT/"bx-mine-autopower-v0.2.0.prx").write_bytes(payload)
+    (OUTPUT/"bx-mine-autopower-v0.2.2.prx").write_bytes(payload)
     (BUILD/"payload.h").write_text("static const unsigned char bx_payload[]={"+",".join(str(x) for x in payload)+"};\n")
     cc=shutil.which("clang");found_ld=shutil.which("ld.lld")
     ld=[found_ld] if found_ld else [TOOLS/"zig-aarch64-macos-0.14.1/zig","ld.lld"]
@@ -151,7 +151,7 @@ def main():
         else:
             assert hashlib.sha256(source.read_bytes()).digest()==hashlib.sha256(target.read_bytes()).digest(),"Extracted file mismatch: "+relative
     final=OUTPUT/NAME;shutil.copyfile(built,final)
-    info={"name":NAME,"title_id":"BXMC00001","version":"0.2.1","size":final.stat().st_size,
+    info={"name":NAME,"title_id":"BXMC00001","version":"0.2.2","size":final.stat().st_size,
           "sha256":hashlib.sha256(final.read_bytes()).hexdigest(),"embedded_prx_sha256":hashlib.sha256(payload).hexdigest(),
           "package_validation":"passed; extracted files match the input image","hardware_tested":False,
           "first_install_bridge_enabled":False,"target":"Minecraft CUSA00265 / APP_VER 03.43",

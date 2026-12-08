@@ -17,6 +17,7 @@ enum OrbisSysModuleInternal {
 #define ORBIS_MSG_DIALOG_BUTTON_TYPE_2BUTTONS 9
 #define ORBIS_MSG_DIALOG_BUTTON_TYPE_OK 0
 #define ORBIS_COMMON_DIALOG_RESULT_OK 0
+#define ORBIS_COMMON_DIALOG_RESULT_USER_CANCELED 1
 typedef enum {ORBIS_COMMON_DIALOG_STATUS_NONE=0,ORBIS_COMMON_DIALOG_STATUS_RUNNING=2,ORBIS_COMMON_DIALOG_STATUS_FINISHED=3} OrbisCommonDialogStatus;
 typedef struct {int32_t priority;} OrbisUserServiceInitializeParams;
 typedef struct {size_t size;uint8_t reserved[36];uint32_t magic;} OrbisCommonDialogBaseParam;
