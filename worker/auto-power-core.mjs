@@ -17,9 +17,10 @@ export class AutoPowerCore {
   async seal(value){const iv=crypto.getRandomValues(new Uint8Array(12));return {iv:hex(iv),data:hex(new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf8.encode(String(SERVER))},await this.aes(),utf8.encode(value))))};}
   async open(value){return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unhex(value.iv),additionalData:utf8.encode(String(SERVER))},await this.aes(),unhex(value.data)));}
   async api(path,key,action){
-    const init={method:action?'POST':'GET',headers:{Authorization:'Bearer '+key,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(10000)};
+    const init={method:action?'POST':'GET',headers:{Authorization:'Bearer '+key,Accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(10000)};
     if(action){init.headers['Content-Type']='application/json';init.headers['Idempotency-Key']=action.id;init.body=JSON.stringify({signal:'start'});}
     const r=await this.upstream(API+path,init);
+    if(r.status>=300&&r.status<400)throw Error('Upstream redirect blocked');
     const text=await r.text();if(text.length>65536)throw Error('Response too large');
     const data=JSON.parse(text);return {ok:r.ok,status:r.status,data:data.data,error:data.error};
   }

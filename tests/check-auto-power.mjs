@@ -5,7 +5,7 @@ const fixture=({state='stopped',powerError=null,scopes=['servers:read','servers:
  const values=new Map(),calls=[];let time=1_000_000;
  const storage={get:async k=>structuredClone(values.get(k)),put:async(k,v)=>{values.set(k,structuredClone(v));},delete:async k=>values.delete(k)};
  const upstream=async(url,init)=>{
-  calls.push({url,init});assert.equal(init.headers.Authorization,'Bearer '+owner);
+  calls.push({url,init});assert.equal(init.headers.Authorization,'Bearer '+owner);assert.equal(init.redirect,'manual');
   if(url.endsWith('/me'))return Response.json({data:{key:{scopes}}});
   if(url.endsWith('/console/status'))return Response.json({data:{object:'console_status',server_id:3602631,status:state,node_ready:true}});
   assert.equal(url,'https://client.falixnodes.net/api/v2/servers/3602631/power');
@@ -56,6 +56,12 @@ for(const state of ['starting','stopping','queued','transferring','installing','
 {
  const f=fixture();f.core.upstream=async()=>{throw Error(owner);};const r=await f.core.enroll(owner);
  assert.equal(r.status,502);assert.doesNotMatch(JSON.stringify(r),/flx_live_/);
+}
+{
+ const f=fixture();let calls=0;
+ f.core.upstream=async(url,init)=>{calls++;assert.equal(init.redirect,'manual');return new Response(null,{status:302,headers:{Location:'https://attacker.invalid/'}});};
+ assert.equal((await f.core.enroll(owner)).status,502);
+ assert.equal(calls,1);assert.equal(f.values.size,0);
 }
 {
  // Workers' native fetch checks its receiver. Exercise the default transport,
