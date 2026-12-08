@@ -19,7 +19,8 @@ ps4: check-sdk
 	mkdir -p build
 	$(CC) $(PS4_FLAGS) -c source/bridge.c -o build/bridge.o
 	$(CC) $(PS4_FLAGS) -c source/main.c -o build/main.o
-	$(LD) -m elf_x86_64 -pie --script $(OO)/link.x -e _init --eh-frame-hdr $(GH)/build/crtprx.o build/bridge.o build/main.o -L$(OO)/lib -lSceLibcInternal -lkernel -lSceNet -o build/bx-mine.elf
+	$(CC) $(PS4_FLAGS) -c source/power.c -o build/power.o
+	$(LD) -m elf_x86_64 -pie --script $(OO)/link.x -e _init --eh-frame-hdr $(GH)/build/crtprx.o build/bridge.o build/main.o build/power.o -L$(OO)/lib -lSceLibcInternal -lkernel -lSceNet -lSceHttp -lSceSsl -lSceSysmodule -o build/bx-mine.elf
 	OO_PS4_TOOLCHAIN="$(OO)" "$(FSELF)" -in=build/bx-mine.elf -out=build/bx-mine.oelf --lib=build/bx-mine.prx --paid 0x3800000000000011
 clean:
 	rm -f build/bx-relay build/bridge.o build/main.o build/bx-mine.elf build/bx-mine.oelf build/bx-mine.prx

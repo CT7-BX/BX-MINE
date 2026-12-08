@@ -4,6 +4,11 @@ on:
     branches: [main]
     paths:
       - 'ps4-config/**'
+      - 'plugin/**'
+      - 'worker/auto-power*'
+      - 'tests/*power*'
+      - 'package*.json'
+      - 'vitest.power.config.mjs'
       - 'scripts/build-config-pkg.py'
       - 'tests/test_ps4_config.py'
       - '.github/workflows/config-pkg.yml'
@@ -21,6 +26,15 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - name: Native installer tests
         run: python3 -m unittest discover -s tests -p test_ps4_config.py -v
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+      - name: Auto Power protocol tests
+        run: node tests/check-auto-power.mjs
+      - name: Cloudflare runtime tests
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx vitest run --config vitest.power.config.mjs
       - name: Install LLVM
         run: |
           sudo apt-get update -qq
@@ -30,11 +44,13 @@ jobs:
       - name: Save build
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: BX-MINE-Config-v0.1.0
+          name: BX-MINE-Config-v0.2.0
           path: |
-            dist/downloads/BX-MINE-Config-v0.1.0.pkg
+            dist/downloads/BX-MINE-Config-v0.2.0.pkg
             dist/downloads/BX-MINE-Config-build.json
             docs/CONFIG-PKG.md
+            docs/AUTO-POWER.md
+            dist/downloads/bx-mine-autopower-v0.2.0.prx
             .release/config-pkg/validation.txt
           if-no-files-found: error
   release:
@@ -45,7 +61,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
         with:
-          name: BX-MINE-Config-v0.1.0
+          name: BX-MINE-Config-v0.2.0
           path: output
       - name: Publish experimental package
         env:
@@ -53,26 +69,32 @@ jobs:
           GH_REPO: ${{ github.repository }}
           BX_BUILD_SHA: ${{ github.sha }}
         run: |
-          tag="config-v0.1.0-${BX_BUILD_SHA:0:7}"
+          tag="config-v0.2.0-${BX_BUILD_SHA:0:7}"
           printf '%s\n' \
             'Configurador local para PS4 com GoldHEN.' \
             '' \
             'Instale o PKG e abra BX-MINE Config com Minecraft fechado. Use Instalar tudo.' \
             'Backup e leitura de confirmacao incluidos. A ponte fica desativada no primeiro teste.' \
             'Ative Enable Plugin Loader manualmente se estiver desligado.' \
+            'Auto Power: ative em https://bx-mine-power.4rt949zpj8.workers.dev/ e importe o INI por USB.' \
+            'O plugin pede o inicio ao abrir Minecraft; o desligamento vazio continua a cargo da Falix.' \
             '' \
             'Build experimental: verificacoes de pacote e testes de arquivos nao substituem teste no PS4. Entrada no servidor ainda nao validada.' \
             > release-notes.txt
-          pkg=$(find output -name BX-MINE-Config-v0.1.0.pkg -type f -print -quit)
+          pkg=$(find output -name BX-MINE-Config-v0.2.0.pkg -type f -print -quit)
           manifest=$(find output -name BX-MINE-Config-build.json -type f -print -quit)
           guide=$(find output -name CONFIG-PKG.md -type f -print -quit)
           test -n "$pkg"
           test -n "$manifest"
           test -n "$guide"
+          auto_guide=$(find output -name AUTO-POWER.md -type f -print -quit)
+          prx=$(find output -name bx-mine-autopower-v0.2.0.prx -type f -print -quit)
+          test -n "$auto_guide"
+          test -n "$prx"
           if gh release view "$tag" >/dev/null 2>&1; then
-            gh release upload "$tag" "$pkg" "$manifest" "$guide" --clobber
+            gh release upload "$tag" "$pkg" "$manifest" "$guide" "$auto_guide" "$prx" --clobber
           else
             gh release create "$tag" --target "$BX_BUILD_SHA" --prerelease \
-              --title 'BX-MINE Config 0.1.0 - teste PS4' \
-              --notes-file release-notes.txt "$pkg" "$manifest" "$guide"
+              --title 'BX-MINE Config 0.2.0 - Auto Power experimental' \
+              --notes-file release-notes.txt "$pkg" "$manifest" "$guide" "$auto_guide" "$prx"
           fi

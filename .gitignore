@@ -8,3 +8,6 @@ __pycache__/
 .DS_Store
 .openai/
 .release/
+
+node_modules/
+bx-mine-power.ini

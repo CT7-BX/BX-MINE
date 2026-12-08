@@ -1,0 +1,1 @@
+{"private":true,"type":"module","scripts":{"test:power":"node tests/check-auto-power.mjs && vitest run --config vitest.power.config.mjs"},"devDependencies":{"@cloudflare/vitest-plugin":"1.10.4","vitest":"5.1.2"}}

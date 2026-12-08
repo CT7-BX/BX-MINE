@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
+#include <unistd.h>
 #include <orbis/CommonDialog.h>
 #include <orbis/MsgDialog.h>
 #include <orbis/Sysmodule.h>
@@ -52,8 +53,17 @@ int main(void) {
         printf("BX-MINE Config: dialog initialization failed.\n");return 1;
     }
     for(;;){
-        int choice=dialog("BX-MINE Config 0.1.0\n\nInstala o plugin, detecta o IP local e configura o servidor BX-MINE na Falix. Preserva os outros plugins e faz backup antes de substituir arquivos.\n\nFeche Minecraft antes de continuar.\n\nA primeira instalacao usa a ponte desativada para verificar o carregamento. Jogar sem PSN/PS Plus ainda nao foi validado.","Instalar tudo","Mais opcoes");
+        int choice=dialog("BX-MINE Config 0.2.0 - Auto Power\n\nInstala o plugin, detecta o IP local e configura o servidor BX-MINE na Falix. Preserva os outros plugins e faz backup antes de substituir arquivos.\n\nFeche Minecraft antes de continuar.\n\nA primeira instalacao usa a ponte desativada para verificar o carregamento. Jogar sem PSN/PS Plus ainda nao foi validado.","Instalar tudo","Mais opcoes");
         if(choice==1){install(0);continue;}
+        if(choice!=2)break;
+        choice=dialog("Auto Power\n\nAtive uma vez em bx-mine-power.4rt949zpj8.workers.dev e coloque bx-mine-power.ini na raiz do pendrive.\n\nA chave Falix fica cifrada no servico; o console recebe somente acesso para pedir o inicio. A Falix desliga quando o mundo fica vazio.","Automacao","Ponte / backup");
+        if(choice==1){
+            int option=dialog("Auto Power - mantenha Minecraft fechado.\n\nImportar USB procura bx-mine-power.ini na raiz do USB0 ou USB1. Desativar preserva o acesso local e deixa de enviar pedidos. Revogue os acessos pelo site se quiser invalida-los.","Importar USB","Desativar");
+            bx_result power;
+            if(option==1){const char *usb=access("/mnt/usb0/bx-mine-power.ini",F_OK)==0?"/mnt/usb0/bx-mine-power.ini":"/mnt/usb1/bx-mine-power.ini";bx_import_power("/data",usb,&power);dialog(power.message,"OK",NULL);}
+            else if(option==2){bx_import_power("/data",NULL,&power);dialog(power.message,"OK",NULL);}
+            continue;
+        }
         if(choice!=2)break;
         choice=dialog("BX-MINE Config - teste da ponte\n\nAtivar configura enabled=true e atualiza o IPv4 local. O aplicativo nao altera autenticacao do Minecraft nem inicia a hospedagem Falix.\n\nMantenha Minecraft fechado durante a configuracao.","Ativar ponte","Outras opcoes");
         if(choice==1){install(1);continue;}

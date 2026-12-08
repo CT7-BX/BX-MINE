@@ -3,19 +3,20 @@
 #include <string.h>
 #include <stdlib.h>
 #ifdef BX_PS4
+#include "power.h"
 #include <orbis/libkernel.h>
 #define PUBLIC __attribute__((visibility("default")))
 #define HIDDEN __attribute__((weak,visibility("hidden")))
 PUBLIC const char *g_pluginName="BX-MINE Bridge";
 PUBLIC const char *g_pluginDesc="Experimental LAN bridge for CUSA00265 03.43; no PSN patches";
 PUBLIC const char *g_pluginAuth="BX";
-PUBLIC uint32_t g_pluginVersion=0x00000001;
+PUBLIC uint32_t g_pluginVersion=0x00000002;
 static atomic_int running=0;
 static OrbisPthread worker;
 static int started=0;
 static void log_event(const char *message) {
     FILE *f=fopen("/data/bx-mine.log","a");
-    if(f){fprintf(f,"BX-MINE 0.1: %s\n",message);fclose(f);}
+    if(f){fprintf(f,"BX-MINE 0.2: %s\n",message);fclose(f);}
 }
 /* Check actual installed title/update instead of trusting plugins.ini alone. */
 static unsigned le16(const unsigned char *p){return p[0]|((unsigned)p[1]<<8);}
@@ -39,6 +40,8 @@ static void *run_bridge(void *unused) {
     /* Wait for the game to initialize networking; unload remains responsive. */
     for(int i=0;i<100&&atomic_load(&running);i++)sceKernelUsleep(100000);
     if(atomic_load(&running)) {
+        bx_power_wake(log_event);
+        if(!atomic_load(&running))return NULL;
         bx_config c;
         if(bx_read_config("/data/bx-mine.ini",&c))log_event("config-missing-or-invalid");
         else bx_relay(&c,&running,log_event);

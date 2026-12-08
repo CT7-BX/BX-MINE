@@ -1,4 +1,4 @@
-# BX-MINE Config 0.1.0 — instalação pelo próprio PS4
+# BX-MINE Config 0.2.0 — instalação pelo próprio PS4
 
 Estado: aplicativo experimental. A compilação só publica o PKG após testes do
 instalador, validação interna do pacote e extração com comparação dos arquivos.
@@ -15,7 +15,7 @@ Isso não substitui o teste de instalação e execução no console.
    O aplicativo preserva a configuração global do GoldHEN e não força esse botão.
 7. Feche o configurador, abra Minecraft **CUSA00265 / APP_VER 03.43** e espere
    pelo menos 10 segundos. Depois de fechar Minecraft, abra o configurador e use
-   **Mais opções → Outras opções → Backup / log → Diagnóstico**.
+   **Mais opções → Ponte / backup → Outras opções → Backup / log → Diagnóstico**.
 
 O primeiro teste usa enabled=false. O log esperado contém
 plugin-loaded-experimental e disabled. A inicialização do plugin e a entrada
@@ -43,8 +43,8 @@ Não são alterados saves ou executáveis do Minecraft.
 
 ## Ativar ou desativar a ponte
 
-Com Minecraft fechado, use **Mais opções → Ativar ponte** para gerar
-enabled=true, ou **Mais opções → Outras opções → Desativar ponte** para voltar
+Com Minecraft fechado, use **Mais opções → Ponte / backup → Ativar ponte** para gerar
+enabled=true, ou **Mais opções → Ponte / backup → Outras opções → Desativar ponte** para voltar
 a enabled=false. Cada operação recebe um novo backup.
 
 Se o plugin registrar port-in-use, ele encerra a ponte em vez de tomar o socket
@@ -53,7 +53,7 @@ que o cliente não disponibiliza.
 
 ## Restaurar
 
-**Mais opções → Outras opções → Backup / log → Restaurar backup** desfaz a última
+**Mais opções → Ponte / backup → Outras opções → Backup / log → Restaurar backup** desfaz a última
 operação registrada pelo configurador. Backups ficam em
 /data/bx-mine-config/backups/. O arquivo latest aponta para o mais recente.
 
@@ -89,3 +89,10 @@ A compilação não se conecta ao PS4. As dependências ficam em .release/.
 Fontes: OpenOrbis PS4 Toolchain e seu exemplo de Message Dialog;
 maxton/LibOrbisPkg para geração e validação do PKG. A licença do SDK GoldHEN e
 a licença OpenOrbis são incluídas no pacote.
+
+## Auto Power
+
+Esta versão inclui início ao abrir Minecraft. Veja [AUTO-POWER.md](AUTO-POWER.md)
+para ativar pelo site e importar o acesso por USB. O desligamento vazio fica
+a cargo da política nativa da Falix. Não é feito teste de energia sem a chave
+do proprietário, nem teste de entrada no jogo sem validação no PS4.

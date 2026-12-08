@@ -16,11 +16,12 @@ class ConfigTest(unittest.TestCase):
         cls.build=tempfile.TemporaryDirectory()
         library=Path(cls.build.name)/"config.so"
         subprocess.run(["cc","-std=c11","-Wall","-Wextra","-Werror","-DBX_TEST","-shared","-fPIC",
-                        str(ROOT/"ps4-config/core.c"),"-o",str(library)],check=True)
+                        str(ROOT/"ps4-config/core.c"),str(ROOT/"plugin/source/power.c"),"-o",str(library)],check=True)
         cls.lib=ctypes.CDLL(str(library))
         cls.lib.bx_install.argtypes=[ctypes.c_char_p,ctypes.c_void_p,ctypes.c_size_t,ctypes.c_char_p,ctypes.c_int,ctypes.POINTER(Result)]
         cls.lib.bx_restore.argtypes=[ctypes.c_char_p,ctypes.POINTER(Result)]
         cls.lib.bx_diagnose.argtypes=[ctypes.c_char_p,ctypes.c_void_p,ctypes.c_size_t,ctypes.POINTER(Result)]
+        cls.lib.bx_import_power.argtypes=[ctypes.c_char_p,ctypes.c_char_p,ctypes.POINTER(Result)]
     @classmethod
     def tearDownClass(cls):cls.build.cleanup()
     def setUp(self):
@@ -105,4 +106,17 @@ class ConfigTest(unittest.TestCase):
         self.assertEqual((self.root/"GoldHEN/plugins.ini").read_bytes().count(b"[CUSA00265]"),1)
         self.assertEqual(self.restore()[0],0)
         self.assertFalse((self.root/"GoldHEN/plugins.ini").exists())
+    def test_auto_power_import_disable_and_reject_invalid_token(self):
+        usb=self.root/"usb.ini";token=b"a"*64
+        usb.write_bytes(b"enabled=true\ntoken="+token+b"\n")
+        r=Result();root=str(self.root).encode()
+        self.assertEqual(self.lib.bx_import_power(root,str(usb).encode(),ctypes.byref(r)),0,r.message)
+        self.assertEqual((self.root/"bx-mine-power.ini").read_bytes(),usb.read_bytes())
+        self.assertEqual(self.lib.bx_import_power(root,None,ctypes.byref(r)),0,r.message)
+        disabled=(self.root/"bx-mine-power.ini").read_bytes()
+        self.assertIn(b"enabled=false",disabled)
+        for invalid in (b"enabled=true\ntoken=flx_live_secret\n",b"enabled=true\ntoken="+token+b"\nurl=http://evil\n",b"enabled=true\nenabled=false\ntoken="+token+b"\n"):
+            usb.write_bytes(invalid)
+            self.assertNotEqual(self.lib.bx_import_power(root,str(usb).encode(),ctypes.byref(r)),0)
+            self.assertEqual((self.root/"bx-mine-power.ini").read_bytes(),disabled)
 if __name__=="__main__":unittest.main()

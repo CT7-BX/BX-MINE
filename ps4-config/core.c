@@ -1,5 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
 #include "core.h"
+#include "../plugin/source/power.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -237,6 +238,35 @@ int bx_restore(const char *root,bx_result *r) {
 done:
     for(int i=0;i<3;i++){release(&current[i]);release(&before[i]);release(&after[i]);}
     release(&latest);release(&state);return rc;
+}
+int bx_import_power(const char *root,const char *source,bx_result *r) {
+    memset(r,0,sizeof(*r));blob original={0},input={0};char dest[PATHMAX],backup[PATHMAX],folder[PATHMAX],suffix[160],token[65];int enabled=0,rc=-1;
+    if(dirs(root,1)||path(dest,root,"bx-mine-power.ini")||read_file(dest,&original)){error(r,"Sem acesso a configuracao de automacao.");goto done;}
+    if(source){
+        if(read_file(source,&input)||!input.present||bx_power_parse((char *)input.p,input.n,token,&enabled)){error(r,"Arquivo USB ausente ou invalido. Baixe bx-mine-power.ini pelo site de automacao.");goto done;}
+    }else{
+        if(!original.present||bx_power_parse((char *)original.p,original.n,token,&enabled)){error(r,"Nao existe uma automacao valida para desativar.");goto done;}
+        enabled=0;
+    }
+    int made=0;
+    for(unsigned k=0;k<32;k++){
+        snprintf(suffix,sizeof(suffix),"bx-mine-config/backups/power-%lld-%ld-%u",(long long)time(NULL),(long)getpid(),k);
+        if(path(folder,root,suffix))goto done;
+        if(!mkdir(folder,0700)){made=1;break;}
+        if(errno!=EEXIST)break;
+    }
+    if(!made){error(r,"Nao foi possivel preparar backup da automacao.");goto done;}
+    snprintf(r->backup,sizeof(r->backup),"%.*s",(int)sizeof(r->backup)-1,folder);
+    if(original.present&&(path(backup,folder,"bx-mine-power.ini")||write_file(backup,&original))){error(r,"Falha no backup da automacao. Configuracao preservada.");goto done;}
+    char text[96];int n=snprintf(text,sizeof(text),"enabled=%s\ntoken=%s\n",enabled?"true":"false",token);blob next=view(text,(size_t)n);
+    if(write_file(dest,&next)){
+        if(write_file(dest,&original))error(r,"Falha na gravacao e na restauracao da automacao. Consulte o backup.");
+        else error(r,"Falha ao gravar automacao. Estado anterior restaurado.");
+        goto done;
+    }
+    snprintf(r->message,sizeof(r->message),"Automacao %s.\n\n%s\n\nBackup anterior, se existia:\n%s",enabled?"ATIVADA":"DESATIVADA",enabled?"Instale o plugin desta versao por Instalar tudo. Ao abrir Minecraft ele pedira para ligar o BX-MINE. A Falix pode exigir verificacao no navegador.":"O plugin deixara de enviar pedidos automaticos de inicio.",r->backup);rc=0;
+done:
+    memset(token,0,sizeof(token));release(&original);release(&input);return rc;
 }
 int bx_diagnose(const char *root,const unsigned char *prx,size_t size,bx_result *r) {
     memset(r,0,sizeof(*r));blob files[3]={{0}},log={0};char p[PATHMAX];int rc=-1;

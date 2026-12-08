@@ -230,3 +230,12 @@ configurações sem hospedagem; o controle de mundo exige o backend real.
 - https://feedback.minecraft.net/hc/en-us/articles/47592941525517-Minecraft-Bedrock-Edition-26-34-35-Hotfix-Changelog
 
 Projeto independente, sem vínculo com Mojang, Microsoft ou Sony.
+
+## Auto Power 0.2.0 experimental
+
+O configurador e o plugin agora incluem pedido de início ao abrir Minecraft.
+A política da Falix continua responsável por desligar o mundo vazio.
+Ativação: https://bx-mine-power.4rt949zpj8.workers.dev/ .
+Consulte [AUTO-POWER.md](docs/AUTO-POWER.md). O novo pacote será publicado
+em Releases após os testes; o teste real no PS4 e a ativação com a chave
+do proprietário são etapas separadas.
