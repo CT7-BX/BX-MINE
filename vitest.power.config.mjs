@@ -1,5 +1,6 @@
 import {cloudflareTest} from '@cloudflare/vitest-plugin';
 import {defineConfig} from 'vitest/config';
+import {Response as NetworkResponse} from 'miniflare';
 export default defineConfig({
   plugins:[cloudflareTest({main:'./worker/auto-power.mjs',miniflare:{
     compatibilityDate:'2026-12-07',compatibilityFlags:['nodejs_compat'],
@@ -10,8 +11,8 @@ export default defineConfig({
     outboundService:async request=>{
       const url=new URL(request.url);
       if(url.origin!=='https://client.falixnodes.net')throw Error('Unexpected test egress');
-      const json=(data,status=200)=>Response.json({data},{status});
-      if(request.headers.get('Authorization')!=='Bearer flx_live_'+'fixture'.repeat(6))return new Response(null,{status:401});
+      const json=(data,status=200)=>NetworkResponse.json({data},{status});
+      if(request.headers.get('Authorization')!=='Bearer flx_live_'+'fixture'.repeat(6))return new NetworkResponse(null,{status:401});
       if(request.method==='GET'&&url.pathname==='/api/v2/me')return json({key:{scopes:['servers:read','servers:power']}});
       if(request.method==='GET'&&url.pathname==='/api/v2/servers/3602631/console/status')return json({object:'console_status',server_id:3602631,status:'stopped',node_ready:true});
       if(request.method==='POST'&&url.pathname==='/api/v2/servers/3602631/power'&&(await request.text())==='{"signal":"start"}'&&request.headers.has('Idempotency-Key'))return json({object:'power_state',signal:'start',state:'queued'},202);

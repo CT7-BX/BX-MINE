@@ -4,6 +4,8 @@ import {describe,it,expect} from 'vitest';
 describe('Auto Power runtime',()=>{
  it('enrolls and starts with the native Workers fetch transport',async()=>{
   const stub=env.AUTO_POWER.getByName('runtime-native-fetch');
+  const me=await runInDurableObject(stub,instance=>instance.core.api('/me','flx_live_'+'fixture'.repeat(6)));
+  expect(me.ok).toBe(true);
   const created=await stub.enroll('flx_live_'+'fixture'.repeat(6));
   expect(created.status).toBe(201);
   const token=created.body.config.split('token=')[1].trim();
