@@ -8,7 +8,7 @@ const answer=(status,body)=>({status,body});
 const fail=(status,code,message,extra={})=>answer(status,{code,message,...extra});
 const validLink=value=>{try{const u=new URL(value);return u.origin==='https://client.falixnodes.net'&&!u.username&&!u.password?u.href:null;}catch{return null;}};
 export class AutoPowerCore {
-  constructor(storage,encryptionKey,upstream=globalThis.fetch,now=Date.now){
+  constructor(storage,encryptionKey,upstream=globalThis.fetch.bind(globalThis),now=Date.now){
     this.storage=storage;this.encryptionKey=encryptionKey;this.upstream=upstream;this.now=now;this.queue=Promise.resolve();
   }
   serial(fn){const p=this.queue.then(fn);this.queue=p.catch(()=>{});return p;}

@@ -2,6 +2,14 @@ import {env,exports} from 'cloudflare:workers';
 import {runInDurableObject} from 'cloudflare:test';
 import {describe,it,expect} from 'vitest';
 describe('Auto Power runtime',()=>{
+ it('enrolls and starts with the native Workers fetch transport',async()=>{
+  const stub=env.AUTO_POWER.getByName('runtime-native-fetch');
+  const created=await stub.enroll('flx_live_'+'fixture'.repeat(6));
+  expect(created.status).toBe(201);
+  const token=created.body.config.split('token=')[1].trim();
+  expect((await stub.device(token,false)).body.code).toBe('device_ready');
+  expect((await stub.device(token,true)).body.code).toBe('start_accepted');
+ });
  it('rejects public power commands and cross-origin enrollment',async()=>{
   expect((await exports.default.fetch('https://bx.test/api/wake',{method:'POST'})).status).toBe(401);
   expect((await exports.default.fetch('https://bx.test/api/wake',{method:'POST',body:'{"action":"stop"}'})).status).toBe(400);

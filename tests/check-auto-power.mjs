@@ -57,4 +57,20 @@ for(const state of ['starting','stopping','queued','transferring','installing','
  const f=fixture();f.core.upstream=async()=>{throw Error(owner);};const r=await f.core.enroll(owner);
  assert.equal(r.status,502);assert.doesNotMatch(JSON.stringify(r),/flx_live_/);
 }
+{
+ // Workers' native fetch checks its receiver. Exercise the default transport,
+ // rather than replacing core.upstream as the protocol fixtures above do.
+ const f=fixture(),originalFetch=globalThis.fetch;
+ try{
+  globalThis.fetch=function(url,init){
+   assert.equal(this,globalThis,'The native transport must retain its global receiver');
+   return f.core.upstream(url,init);
+  };
+  const core=new AutoPowerCore(f.core.storage,'1'.repeat(64));
+  const created=await core.enroll(owner);assert.equal(created.status,201);
+  const token=created.body.config.split('token=')[1].trim();
+  assert.equal((await core.device(token,true)).body.code,'start_accepted');
+  assert.equal(f.calls.filter(c=>c.url.endsWith('/power')).length,1);
+ }finally{globalThis.fetch=originalFetch;}
+}
 console.log('Auto Power checks passed: encrypted credential storage, hashed capabilities, serialized start, persistent cooldown, running/busy states, native idle policy, revocation and verification handoff.');
